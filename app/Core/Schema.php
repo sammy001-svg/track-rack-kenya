@@ -355,4 +355,70 @@ class Schema
 
         return ['@type' => 'FAQPage', 'mainEntity' => $entities];
     }
+
+    // =================================================================
+    //  The blog
+    // =================================================================
+
+    /**
+     * A blog post as a BlogPosting. The publisher is the business node
+     * already in the graph, so Google reads the article as Tack Rack's own
+     * rather than as an unattributed page.
+     */
+    public static function article(array $post, string $url, ?string $imageUrl = null): array
+    {
+        $node = [
+            '@type'            => 'BlogPosting',
+            '@id'              => $url . '#article',
+            'headline'         => mb_substr((string) $post['title'], 0, 110),
+            'description'      => trim(strip_tags((string) ($post['meta_desc'] ?: $post['excerpt']))),
+            'url'              => $url,
+            'mainEntityOfPage' => ['@type' => 'WebPage', '@id' => $url],
+            'datePublished'    => date(DATE_ATOM, strtotime((string) $post['published_at'])),
+            'dateModified'     => date(DATE_ATOM, strtotime((string) $post['updated_at'])),
+            'wordCount'        => str_word_count(strip_tags((string) $post['body'])),
+            'timeRequired'     => 'PT' . max(1, (int) $post['reading_minutes']) . 'M',
+            'inLanguage'       => 'en-KE',
+            'publisher'        => ['@id' => self::id('organisation')],
+            'isPartOf'         => ['@id' => self::id('website')],
+            'author'           => !empty($post['author_name'])
+                ? ['@type' => 'Person', 'name' => $post['author_name']]
+                : ['@id' => self::id('organisation')],
+        ];
+
+        if ($imageUrl !== null && $imageUrl !== '') {
+            $node['image'] = ['@type' => 'ImageObject', 'url' => $imageUrl];
+        }
+
+        if (!empty($post['topic'])) {
+            $node['articleSection'] = $post['topic'];
+        }
+
+        return $node;
+    }
+
+    /** The blog index as a Blog, listing the posts on the page. */
+    public static function blog(array $posts): array
+    {
+        $items = [];
+
+        foreach ($posts as $i => $post) {
+            $items[] = [
+                '@type'    => 'ListItem',
+                'position' => $i + 1,
+                'url'      => url('/blog/' . $post['slug']),
+                'name'     => $post['title'],
+            ];
+        }
+
+        return [
+            '@type'     => 'Blog',
+            '@id'       => url('/blog') . '#blog',
+            'name'      => 'The Tack Rack Blog',
+            'url'       => url('/blog'),
+            'publisher' => ['@id' => self::id('organisation')],
+            'inLanguage'=> 'en-KE',
+            'mainEntity'=> ['@type' => 'ItemList', 'itemListElement' => $items],
+        ];
+    }
 }

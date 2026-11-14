@@ -47,6 +47,7 @@ $ico = [
     'orders'   => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.55L21.5 8H7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10.5" cy="20" r="1.2" fill="currentColor"/><circle cx="18" cy="20" r="1.2" fill="currentColor"/></svg>',
     'calendar' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'wrench'   => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M14.5 3.5l6 6-9 9H5.5v-6l9-9z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12.5 5.5l6 6" stroke="currentColor" stroke-width="1.5"/></svg>',
+    'blog'     => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 20l3.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 7l3 3M4 20h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'people'   => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.6" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'services' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3l7.5 3.5v5c0 4.4-3.1 8.4-7.5 9.5-4.4-1.1-7.5-5.1-7.5-9.5v-5L12 3z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     'transfer' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 8h13l-3-3M20 16H7l3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -101,6 +102,7 @@ $ico = [
       <div class="a-side__group">
         <p class="a-side__label">People &amp; content</p>
         <?php $navLink('/admin/customers', 'Customers', $ico['people']); ?>
+        <?php $navLink('/admin/blog', 'Blog', $ico['blog']); ?>
         <?php $navLink('/admin/pages', 'Pages', $ico['pages']); ?>
         <?php $navLink('/admin/services', 'Services', $ico['services']); ?>
       </div>

@@ -26,6 +26,8 @@ class Seo
     private array $schema = [];
     /** @var array<string,string> */
     private array $extraMeta = [];
+    /** Open Graph tags that take property= rather than name=, e.g. article:published_time. */
+    private array $extraProperties = [];
 
     public static function make(): self
     {
@@ -86,6 +88,19 @@ class Seo
     public function meta(string $name, string $content): self
     {
         $this->extraMeta[$name] = $content;
+        return $this;
+    }
+
+    /**
+     * An Open Graph tag written with property= — what article:published_time,
+     * article:section and their kin need. A repeated key (article:tag) keeps
+     * every value rather than the last.
+     */
+    public function property(string $property, string $content): self
+    {
+        if ($content !== '') {
+            $this->extraProperties[] = [$property, $content];
+        }
         return $this;
     }
 
@@ -178,6 +193,10 @@ class Seo
 
         if ($this->imageAlt !== null && $this->imageAlt !== '') {
             $out[] = '<meta property="og:image:alt" content="' . e($this->imageAlt) . '">';
+        }
+
+        foreach ($this->extraProperties as [$property, $content]) {
+            $out[] = '<meta property="' . e($property) . '" content="' . e($content) . '">';
         }
 
         // Twitter / X

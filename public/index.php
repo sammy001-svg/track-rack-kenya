@@ -56,6 +56,10 @@ $router->get('/quote/sent/{reference}', 'App\Controllers\QuoteController@confirm
 $router->get('/contact',             'App\Controllers\ContactController@index');
 $router->post('/contact',            'App\Controllers\ContactController@submit');
 
+// Blog
+$router->get('/blog',                'App\Controllers\BlogController@index');
+$router->get('/blog/{slug}',         'App\Controllers\BlogController@show');
+
 // CMS pages (how-to-order, quote-process, privacy-policy, terms-of-service)
 $router->get('/page/{slug}',         'App\Controllers\PageController@show');
 
@@ -157,6 +161,15 @@ $router->get('/admin/quotes/{id}/print',   'App\Controllers\Admin\QuoteControlle
 $router->get('/admin/messages',            'App\Controllers\Admin\MessageController@index', $auth);
 $router->get('/admin/messages/{id}',       'App\Controllers\Admin\MessageController@show',  $auth);
 $router->post('/admin/messages/{id}/delete', 'App\Controllers\Admin\MessageController@destroy', $auth);
+
+// Blog
+$router->get('/admin/blog',                'App\Controllers\Admin\BlogController@index',       $auth);
+$router->get('/admin/blog/create',         'App\Controllers\Admin\BlogController@create',      $auth);
+$router->post('/admin/blog/store',         'App\Controllers\Admin\BlogController@store',       $auth);
+$router->post('/admin/blog/upload-image',  'App\Controllers\Admin\BlogController@uploadImage', $auth);
+$router->get('/admin/blog/{id}/edit',      'App\Controllers\Admin\BlogController@edit',        $auth);
+$router->post('/admin/blog/{id}/update',   'App\Controllers\Admin\BlogController@update',      $auth);
+$router->post('/admin/blog/{id}/delete',   'App\Controllers\Admin\BlogController@destroy',     $auth);
 
 // Pages
 $router->get('/admin/pages',               'App\Controllers\Admin\PageController@index',  $auth);
