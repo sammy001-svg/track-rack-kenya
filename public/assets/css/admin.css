@@ -1105,7 +1105,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .a-thumb--blank {
   display: inline-block; flex: none;
-  background: repeating-linear-gradient(45deg, var(--a-line-soft) 0 6px, var(--a-bg) 6px 12px);
+  background: var(--a-bg); border: 1px dashed var(--a-line);
 }
 
 .a-danger-zone {

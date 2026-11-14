@@ -10,7 +10,7 @@ $author  = $post['author_name'] ?: 'Tack Rack';
 $title   = (string) $post['title'];
 ?>
 
-<article class="post" itemscope itemtype="https://schema.org/BlogPosting">
+<article class="post">
 
   <header class="post-head">
     <div class="shell shell--narrow">
@@ -26,17 +26,17 @@ $title   = (string) $post['title'];
         <a class="post-topic post-head__topic" href="<?= e(url('/blog?topic=' . rawurlencode($post['topic']))) ?>"><?= e($post['topic']) ?></a>
       <?php endif; ?>
 
-      <h1 class="post-head__title" itemprop="headline"><?= e($title) ?></h1>
+      <h1 class="post-head__title"><?= e($title) ?></h1>
 
       <?php if (!empty($post['excerpt'])): ?>
-        <p class="post-head__standfirst" itemprop="description"><?= e($post['excerpt']) ?></p>
+        <p class="post-head__standfirst"><?= e($post['excerpt']) ?></p>
       <?php endif; ?>
 
       <div class="post-head__byline">
         <p class="post-meta">
-          <span>By <strong itemprop="author"><?= e($author) ?></strong></span>
+          <span>By <strong><?= e($author) ?></strong></span>
           <span aria-hidden="true">&middot;</span>
-          <time datetime="<?= e(date(DATE_ATOM, strtotime((string) $post['published_at']))) ?>" itemprop="datePublished">
+          <time datetime="<?= e(date(DATE_ATOM, strtotime((string) $post['published_at']))) ?>">
             <?= e(pretty_date($post['published_at'])) ?>
           </time>
           <span aria-hidden="true">&middot;</span>
@@ -56,7 +56,6 @@ $title   = (string) $post['title'];
           'width'         => 1600,
           'height'        => 900,
           'sizes'         => '(min-width: 1200px) 1100px, 100vw',
-          'itemprop'      => 'image',
       ]) ?>
       <?php if (!empty($post['cover_alt'])): ?>
         <figcaption><?= e($post['cover_alt']) ?></figcaption>
@@ -66,7 +65,7 @@ $title   = (string) $post['title'];
 
   <div class="shell shell--narrow">
     <?php /* Cleaned by HtmlSanitiser when it was saved, so safe to print as-is. */ ?>
-    <div class="prose post-body" itemprop="articleBody">
+    <div class="prose post-body">
       <?= $post['body'] ?>
     </div>
 
@@ -81,8 +80,10 @@ $title   = (string) $post['title'];
         </p>
         <div class="post-ask__actions">
           <a class="btn btn--sm" href="<?= e(url('/contact')) ?>">Ask us</a>
-          <a class="btn btn--sm btn--ghost" href="<?= e(whatsapp_link('Hello, I have just read "' . $title . '" on your blog and have a question.')) ?>"
-             target="_blank" rel="noopener">WhatsApp</a>
+          <?php $wa = whatsapp_link('Hello, I have just read "' . $title . '" on your blog and have a question.'); ?>
+          <?php if ($wa !== ''): ?>
+            <a class="btn btn--sm btn--ghost" href="<?= e($wa) ?>" target="_blank" rel="noopener">WhatsApp</a>
+          <?php endif; ?>
         </div>
       </aside>
     </footer>
