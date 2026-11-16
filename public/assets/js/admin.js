@@ -582,7 +582,15 @@
       e.preventDefault();
 
       if (html) {
-        document.execCommand('insertHTML', false, clean(html));
+        const result = clean(html);
+        document.execCommand('insertHTML', false, result.html);
+        if (result.remoteImages > 0) {
+          window.alert(
+            result.remoteImages === 1
+              ? 'One picture came from another website and was left out. Use Add picture to upload your own copy.'
+              : result.remoteImages + ' pictures came from other websites and were left out. Use Add picture to upload your own copies.'
+          );
+        }
       } else {
         const text = data.getData('text/plain');
         // Keep paragraph breaks from plain text.
@@ -594,9 +602,24 @@
       sync();
     });
 
-    /** Reduce pasted markup to the tags the site keeps. */
+    /**
+     * Reduce pasted markup to the tags the site keeps.
+     *
+     * Returns the markup and a count of the pictures that were hosted
+     * elsewhere, so the author can be told why they are missing.
+     */
     function clean(html) {
+      // Park every picture source before parsing. Chrome fetches the images
+      // in a parsed fragment even though it is never displayed, so markup
+      // pasted from a web page or an email would quietly call home — a
+      // tracking pixel included. Parked sources are restored below, but only
+      // for pictures we host. This is not the security boundary: anything the
+      // expression misses is still handled by the walk, and by the sanitiser
+      // on the server. It is only here to keep the paste from making requests.
+      html = html.replace(/\s(src|srcset)\s*=/gi, ' data-parked-$1=');
+
       const doc = new DOMParser().parseFromString(html, 'text/html');
+      let remoteImages = 0;
 
       (function walk(node) {
         Array.from(node.childNodes).forEach((child) => {
@@ -622,6 +645,19 @@
             return;
           }
 
+          if (tag === 'img') {
+            const parked = child.getAttribute('data-parked-src') || '';
+            if (ourUpload(parked)) {
+              child.setAttribute('src', parked);
+            } else {
+              // A picture with no source at all is not worth mentioning;
+              // one pointing somewhere else is, so the author can upload it.
+              if (parked.trim() !== '') remoteImages += 1;
+              child.remove();
+              return;
+            }
+          }
+
           Array.from(child.attributes).forEach((a) => {
             const keep = (tag === 'a' && a.name === 'href') || (tag === 'img' && (a.name === 'src' || a.name === 'alt'));
             if (!keep || /^\s*(javascript|data|vbscript):/i.test(a.value)) child.removeAttribute(a.name);
@@ -631,7 +667,23 @@
         });
       })(doc.body);
 
-      return doc.body.innerHTML;
+      return { html: doc.body.innerHTML, remoteImages };
+    }
+
+    /** Mirror of the server's rule: a picture we host, or none at all. */
+    function ourUpload(url) {
+      const probe = url.replace(/\s+/g, '').toLowerCase();
+
+      if (probe === '' || probe.startsWith('//')) return false;
+      if (probe.startsWith('/uploads/')) return true;
+
+      try {
+        const parsed = new URL(probe, window.location.origin);
+        return parsed.origin === window.location.origin
+          && parsed.pathname.startsWith('/uploads/');
+      } catch {
+        return false;
+      }
     }
 
     /* -- raw HTML view ---------------------------------------------------- */

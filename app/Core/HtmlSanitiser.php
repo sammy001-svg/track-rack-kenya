@@ -231,7 +231,15 @@ final class HtmlSanitiser
             || str_starts_with($probe, '#');
     }
 
-    /** Our own uploads, or an image served over https. Never data: or javascript:. */
+    /**
+     * Pictures we host, and nothing else.
+     *
+     * An article that points at another server is a liability: the picture
+     * can change or vanish under us, it spends someone else's bandwidth on
+     * our pages, it is usually their copyright, and it makes every reader's
+     * browser announce itself to a third party. The editor's "Add picture"
+     * button puts a copy in /uploads, which is what belongs in an article.
+     */
     private static function safeSrc(string $url): bool
     {
         if ($url === '' || preg_match('/[\x00-\x1F\x7F]/', $url)) {
@@ -240,9 +248,17 @@ final class HtmlSanitiser
 
         $probe = strtolower(preg_replace('/\s+/', '', html_entity_decode($url)) ?? '');
 
-        return str_starts_with($probe, '/uploads/')
-            || str_starts_with($probe, 'https://')
-            || (bool) preg_match('#^https?://[^/]+/uploads/#', $probe);
+        // //host/uploads/… is somebody else's host wearing our path.
+        if (str_starts_with($probe, '//')) {
+            return false;
+        }
+
+        if (str_starts_with($probe, '/uploads/')) {
+            return true;
+        }
+
+        return self::isOwnHost($probe)
+            && (bool) preg_match('#^https?://[^/]+/uploads/#', $probe);
     }
 
     private static function isOwnHost(string $url): bool

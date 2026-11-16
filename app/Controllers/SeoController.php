@@ -32,6 +32,31 @@ class SeoController extends Controller
             ['loc' => url('/contact'),                   'priority' => '0.7', 'freq' => 'yearly',  'lastmod' => $now],
         ];
 
+        // The blog index and its posts, but only once something is published.
+        $posts = $db->all(
+            "SELECT `slug`, `updated_at`, `published_at` FROM `blog_posts`
+              WHERE `status` = 'published' AND `published_at` IS NOT NULL AND `published_at` <= NOW()
+              ORDER BY `published_at` DESC"
+        );
+
+        if ($posts !== []) {
+            $urls[] = [
+                'loc'      => url('/blog'),
+                'priority' => '0.8',
+                'freq'     => 'weekly',
+                'lastmod'  => substr((string) $posts[0]['published_at'], 0, 10),
+            ];
+
+            foreach ($posts as $post) {
+                $urls[] = [
+                    'loc'      => url('/blog/' . $post['slug']),
+                    'priority' => '0.6',
+                    'freq'     => 'monthly',
+                    'lastmod'  => substr((string) $post['updated_at'], 0, 10),
+                ];
+            }
+        }
+
         foreach ($db->all('SELECT `slug`, `updated_at` FROM `categories` WHERE `is_active` = 1 ORDER BY `sort_order`') as $row) {
             $urls[] = [
                 'loc'      => url('/shop/' . $row['slug']),

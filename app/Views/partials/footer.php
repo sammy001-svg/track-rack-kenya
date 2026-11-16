@@ -64,6 +64,9 @@ $wa        = whatsapp_link('Hello Tack Rack, I would like to enquire about');
           <li><a href="<?= e(url('/request-a-quote')) ?>">Request a quote</a></li>
           <li><a href="<?= e(url('/contact')) ?>">Contact us</a></li>
           <li><a href="<?= e(url('/heritage')) ?>">About our heritage</a></li>
+          <?php if ((new App\Models\BlogPost())->hasLive()): ?>
+            <li><a href="<?= e(url('/blog')) ?>">Blog</a></li>
+          <?php endif; ?>
           <li><a href="<?= e(url('/account')) ?>">My account</a></li>
         </ul>
       </div>

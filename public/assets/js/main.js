@@ -801,6 +801,85 @@
     window.setTimeout(poll, INTERVAL);
   }
 
+  /* --- Blog: sharing an article ---
+   * The links themselves work without script. This adds copy-the-link, and
+   * reveals the phone's own share sheet where the browser has one.
+   */
+  function initShare() {
+    const bars = $$('[data-share]');
+    if (bars.length === 0) return;
+
+    /** The clipboard API, with the old textarea route where it is not allowed. */
+    function copyText(value) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(value);
+      }
+
+      return new Promise((resolve, reject) => {
+        const area = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        document.body.appendChild(area);
+        area.select();
+
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+
+        if (area.parentNode) area.parentNode.removeChild(area);
+        ok ? resolve() : reject(new Error('copy failed'));
+      });
+    }
+
+    bars.forEach((bar) => {
+      const url    = bar.dataset.shareUrl || window.location.href;
+      const title  = bar.dataset.shareTitle || document.title;
+      const text   = bar.dataset.shareText || '';
+      const status = $('.share__status', bar);
+      let timer;
+
+      const say = (message) => {
+        if (!status) return;
+        status.textContent = message;
+        status.classList.add('is-shown');
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => status.classList.remove('is-shown'), 2400);
+      };
+
+      // The phone's own share sheet: only where the browser offers one.
+      const native = $('.share__native', bar);
+      if (native && navigator.share) {
+        native.hidden = false;
+        $('[data-share-native]', native).addEventListener('click', () => {
+          navigator.share({ title, text, url }).catch(() => { /* dismissed */ });
+        });
+      }
+
+      const copy = $('[data-share-copy]', bar);
+      if (!copy) return;
+
+      const label    = $('.share__copy-text', copy);
+      const original = label ? label.textContent : '';
+
+      copy.addEventListener('click', () => {
+        copyText(url).then(() => {
+          copy.classList.add('is-copied');
+          if (label && original) label.textContent = 'Copied';
+          say('Link copied');
+
+          window.setTimeout(() => {
+            copy.classList.remove('is-copied');
+            if (label && original) label.textContent = original;
+          }, 2400);
+        }).catch(() => {
+          // Clipboard refused: show the address so it can be copied by hand.
+          window.prompt('Copy this link:', url);
+        });
+      });
+    });
+  }
+
   function boot() {
     initHeader();
     initNav();
@@ -817,6 +896,7 @@
     initPhotoDrop();
     initCheckout();
     initPaymentPolling();
+    initShare();
   }
 
   if (document.readyState === 'loading') {

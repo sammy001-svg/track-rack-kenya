@@ -1,7 +1,10 @@
 <?php
+use App\Models\BlogPost;
 use App\Models\Category;
 
 $navTree   = (new Category())->tree();
+// The blog is only advertised once there is something to read.
+$hasBlog   = (new BlogPost())->hasLive();
 $quoteQty  = quote_count();
 $overClass = !empty($overHeader) ? ' header--over' : '';
 ?>
@@ -89,6 +92,9 @@ $overClass = !empty($overHeader) ? ' header--over' : '';
 
       <a class="nav__link" href="<?= e(url('/services')) ?>" <?= is_active('/services') ? 'aria-current="page"' : '' ?>>Services</a>
       <a class="nav__link" href="<?= e(url('/heritage')) ?>" <?= is_active('/heritage') ? 'aria-current="page"' : '' ?>>Heritage</a>
+      <?php if ($hasBlog): ?>
+        <a class="nav__link" href="<?= e(url('/blog')) ?>" <?= is_active('/blog') ? 'aria-current="page"' : '' ?>>Blog</a>
+      <?php endif; ?>
       <a class="nav__link" href="<?= e(url('/contact')) ?>" <?= is_active('/contact') ? 'aria-current="page"' : '' ?>>Contact</a>
     </nav>
 
@@ -147,6 +153,7 @@ $overClass = !empty($overHeader) ? ' header--over' : '';
   <div class="drawer__group">
     <a href="<?= e(url('/shop')) ?>">Full catalogue</a>
     <a href="<?= e(url('/heritage')) ?>">Our heritage</a>
+    <?php if ($hasBlog): ?><a href="<?= e(url('/blog')) ?>">Blog</a><?php endif; ?>
     <a href="<?= e(url('/page/how-to-order')) ?>">How to order</a>
     <a href="<?= e(url('/contact')) ?>">Contact us</a>
     <a href="<?= e(url('/quote')) ?>">Quote list<?= $quoteQty > 0 ? ' (' . (int) $quoteQty . ')' : '' ?></a>

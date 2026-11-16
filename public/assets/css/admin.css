@@ -1119,8 +1119,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* ---- The editor ------------------------------------------------------ */
 .blog-editor {
+  /* Not overflow:hidden — that would make this the sticky toolbar's
+     containing block, and pin the toolbar inside the box rather than to
+     the top of the window. The children round their own corners instead. */
   border: 1px solid var(--a-line); border-radius: var(--a-radius);
-  background: var(--a-panel); overflow: hidden;
+  background: var(--a-panel);
   transition: border-color .15s var(--a-ease), box-shadow .15s var(--a-ease);
 }
 .blog-editor:focus-within { border-color: var(--a-tan); box-shadow: 0 0 0 3px var(--a-tan-soft); }
@@ -1131,6 +1134,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex; flex-wrap: wrap; align-items: center; gap: .15rem;
   padding: .4rem .5rem;
   border-bottom: 1px solid var(--a-line);
+  border-radius: calc(var(--a-radius) - 1px) calc(var(--a-radius) - 1px) 0 0;
   background: #FBFAF8;
 }
 .blog-editor__toolbar button {
@@ -1155,7 +1159,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* The writing surface reads like the published article. */
 .blog-editor__surface {
-  min-height: 26rem; max-height: 70vh; overflow-y: auto;
+  min-height: 26rem;
   padding: 1.6rem clamp(1.1rem, 3vw, 2.4rem);
   font-family: var(--a-sans); font-size: 1rem; line-height: 1.75; color: var(--a-text);
   outline: none;
@@ -1170,8 +1174,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .blog-editor__surface h2 { font-size: 1.6rem; margin-top: 1.6em; }
 .blog-editor__surface h3 { font-size: 1.25rem; margin-top: 1.4em; }
 .blog-editor__surface p { margin: 0; }
+/* admin.css resets lists globally; an article needs its markers. */
 .blog-editor__surface ul,
 .blog-editor__surface ol { padding-left: 1.4rem; margin: 0; }
+.blog-editor__surface ul { list-style: disc; }
+.blog-editor__surface ol { list-style: decimal; }
+.blog-editor__surface li { display: list-item; }
+.blog-editor__surface li::marker { color: var(--a-tan); }
 .blog-editor__surface li + li { margin-top: .35em; }
 .blog-editor__surface a { color: var(--a-tan); text-decoration: underline; text-underline-offset: 2px; }
 .blog-editor__surface blockquote {
@@ -1196,6 +1205,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font: .82rem/1.65 var(--a-mono); color: var(--a-text); background: #FDFCFA;
 }
 .blog-editor__html:focus { outline: none; }
+.blog-editor__html { border-radius: 0 0 calc(var(--a-radius) - 1px) calc(var(--a-radius) - 1px); }
 .blog-editor__html[hidden] { display: none; }
 .blog-editor.is-source .blog-editor__surface { display: none; }
 .blog-editor.is-source .blog-editor__html { display: block; }
@@ -1204,6 +1214,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .blog-editor__status {
   display: flex; justify-content: space-between; gap: 1rem;
   padding: .45rem .85rem; border-top: 1px solid var(--a-line-soft);
+  border-radius: 0 0 calc(var(--a-radius) - 1px) calc(var(--a-radius) - 1px);
   font-size: .74rem; color: var(--a-faint); background: #FBFAF8;
 }
 .blog-editor__status [data-uploading] { color: var(--a-tan); }
