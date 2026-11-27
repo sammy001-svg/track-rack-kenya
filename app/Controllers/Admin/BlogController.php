@@ -187,6 +187,37 @@ class BlogController extends Controller
     }
 
     /**
+     * Settle a freely typed topic against the ones already in use.
+     *
+     * The field is deliberately open — anyone writing a post can invent a
+     * topic simply by typing it. The cost of that freedom is that "Saddle
+     * fitting", "saddle fitting" and "Saddle  Fitting" would otherwise be
+     * three separate headings on the blog, each holding a fraction of the
+     * articles that belong together. So: collapse the spacing, and if the
+     * topic already exists in any casing, adopt the spelling the site is
+     * already using. Only a genuinely new topic is created, and it is
+     * capitalised so it reads as a heading.
+     */
+    private function settleTopic(string $typed): ?string
+    {
+        $typed = trim((string) preg_replace('/\s+/u', ' ', $typed));
+
+        if ($typed === '') {
+            return null;
+        }
+
+        foreach ((new BlogPost())->allTopics() as $existing) {
+            if (mb_strtolower($existing) === mb_strtolower($typed)) {
+                return $existing;
+            }
+        }
+
+        // Lift the first letter only. Upper-casing each word would turn
+        // "HKM rugs" into "Hkm Rugs".
+        return mb_strtoupper(mb_substr($typed, 0, 1)) . mb_substr($typed, 1);
+    }
+
+    /**
      * Validate the submitted form and turn it into a row, or flash the
      * errors and return null. $existing is the post being edited, if any.
      */
@@ -238,7 +269,7 @@ class BlogController extends Controller
             'excerpt'         => $validator->value('excerpt') ?: null,
             'body'            => $body,
             'cover_alt'       => $validator->value('cover_alt') ?: null,
-            'topic'           => $validator->value('topic') ?: null,
+            'topic'           => $this->settleTopic((string) $validator->value('topic')),
             'author_name'     => $validator->value('author_name') ?: null,
             'meta_title'      => $validator->value('meta_title') ?: null,
             'meta_desc'       => $validator->value('meta_desc') ?: null,

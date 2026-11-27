@@ -218,17 +218,33 @@ $publishAt = $publishAt !== '' && strtotime($publishAt) ? date('Y-m-d\TH:i', str
       <section class="a-panel">
         <div class="a-panel__head"><h2>Organisation</h2></div>
         <div class="a-panel__body a-stack">
-          <label class="a-field">
-            <span class="a-label">Topic</span>
-            <input class="a-input" type="text" name="topic" value="<?= e($val('topic')) ?>" maxlength="80"
-                   list="blog-topics" placeholder="Saddle fitting">
+          <?php // A div rather than a label, because the chips below are
+                // buttons and a label must not wrap them. ?>
+          <div class="a-field">
+            <label class="a-label" for="post-topic">Topic</label>
+            <input id="post-topic" class="a-input" type="text" name="topic" value="<?= e($val('topic')) ?>"
+                   maxlength="80" list="blog-topics" placeholder="Saddle fitting" autocomplete="off"
+                   data-topic-input>
             <datalist id="blog-topics">
               <?php foreach (array_unique(array_merge($topics, ['Saddle fitting', 'Horse care', 'Rider kit', 'Yard & stable', 'News'])) as $t): ?>
                 <option value="<?= e($t) ?>">
               <?php endforeach; ?>
             </datalist>
-            <span class="a-hint">Readers can browse by topic. Reuse an existing one where it fits.</span>
-          </label>
+            <span class="a-hint">
+              Type any topic you like &mdash; one you have not used before is created when you save.
+              Readers browse the blog by topic, so reusing a heading keeps those articles together.
+              Leave it empty and the article simply sits under &ldquo;All&rdquo;.
+            </span>
+
+            <?php if ($topics !== []): ?>
+              <div class="a-topics" data-topic-chips role="group" aria-label="Topics already in use">
+                <span class="a-topics__lead">In use:</span>
+                <?php foreach ($topics as $t): ?>
+                  <button class="a-topic" type="button" data-topic="<?= e($t) ?>"><?= e($t) ?></button>
+                <?php endforeach; ?>
+              </div>
+            <?php endif; ?>
+          </div>
 
           <label class="a-field">
             <span class="a-label">Author</span>

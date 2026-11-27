@@ -711,6 +711,39 @@
     sync();
   }
 
+  /**
+   * The topic field takes anything typed into it. These chips are only a
+   * shortcut to the headings already in use, so an article joins the ones
+   * it belongs with instead of starting a shelf of its own.
+   */
+  function initTopicChips() {
+    const chips = $('[data-topic-chips]');
+    const input = $('[data-topic-input]');
+    if (!chips || !input) return;
+
+    const mark = () => {
+      const current = input.value.trim().toLowerCase();
+      $$('.a-topic', chips).forEach((chip) => {
+        chip.classList.toggle('is-on', chip.dataset.topic.toLowerCase() === current);
+      });
+    };
+
+    chips.addEventListener('click', (e) => {
+      const chip = e.target.closest('.a-topic');
+      if (!chip) return;
+
+      // Clicking the topic already in the field clears it, so a chip can be
+      // taken back off without reaching for the keyboard.
+      const same = input.value.trim().toLowerCase() === chip.dataset.topic.toLowerCase();
+      input.value = same ? '' : chip.dataset.topic;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      mark();
+    });
+
+    input.addEventListener('input', mark);
+    mark();
+  }
+
   function boot() {
     initSidebar();
     initFlashes();
@@ -722,6 +755,7 @@
     initDirtyGuard();
     initSerpPreview();
     initBlogEditor();
+    initTopicChips();
   }
 
   if (document.readyState === 'loading') {

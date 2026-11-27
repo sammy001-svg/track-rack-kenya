@@ -669,6 +669,36 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .a-error { display: block; margin-top: .3rem; font-size: .76rem; color: var(--a-red); }
 .a-hint  { display: block; margin-top: .3rem; font-size: .76rem; color: var(--a-faint); }
 
+/* Topics already in use, as one-click shortcuts under the topic field. The
+   field itself still takes anything typed; these only make it easy to join
+   an article to the ones it belongs with. */
+.a-topics {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .35rem;
+  margin-top: .55rem;
+}
+.a-topics__lead {
+  font-size: .72rem; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--a-faint); margin-right: .15rem;
+}
+.a-topic {
+  padding: .25rem .6rem;
+  border: 1px solid var(--a-line);
+  border-radius: 999px;
+  background: var(--a-panel);
+  font: inherit; font-size: .76rem; line-height: 1.5;
+  color: var(--a-muted);
+  cursor: pointer;
+  transition: border-color .15s var(--a-ease), color .15s var(--a-ease),
+              background-color .15s var(--a-ease);
+}
+.a-topic:hover { border-color: var(--a-tan); color: var(--a-tan); }
+.a-topic.is-on {
+  background: var(--a-tan-soft);
+  border-color: var(--a-tan);
+  color: var(--a-tan);
+  font-weight: 600;
+}
+
 .a-input-group { display: flex; }
 .a-input-group .a-input { border-radius: var(--a-radius-sm) 0 0 var(--a-radius-sm); }
 .a-input-group__addon {
