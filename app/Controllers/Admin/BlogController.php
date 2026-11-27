@@ -240,9 +240,15 @@ class BlogController extends Controller
             $validator->addManualError('body', 'Write the article before saving it.');
         }
 
-        $publishAt = trim((string) ($_POST['published_at'] ?? ''));
+        // A date is only honoured when scheduling is asked for. Otherwise
+        // publishing means now — the date left in the field from a previous
+        // visit must not quietly hold the article back.
+        $scheduling = ($_POST['schedule'] ?? '') !== '';
+        $publishAt  = $scheduling ? trim((string) ($_POST['published_at'] ?? '')) : '';
 
-        if ($publishAt !== '' && strtotime($publishAt) === false) {
+        if ($scheduling && $publishAt === '') {
+            $validator->addManualError('published_at', 'Choose when it should go live, or untick scheduling to publish now.');
+        } elseif ($publishAt !== '' && strtotime($publishAt) === false) {
             $validator->addManualError('published_at', 'That is not a date and time we understand.');
         }
 
@@ -255,13 +261,18 @@ class BlogController extends Controller
 
         $publish = ($_POST['action'] ?? 'draft') === 'publish';
 
-        // Publishing without a date means now; keep the original date on a
-        // post that was already out, so an edit does not move it to the top.
+        // An article that is already out keeps its original date, so editing
+        // it does not shunt it back to the top of the blog. One that is only
+        // *scheduled* has no such claim: unticking the box and pressing
+        // Publish must put it out now, not leave it sitting on a future date.
+        $alreadyLive = !empty($existing['published_at'])
+            && strtotime((string) $existing['published_at']) <= time();
+
         $publishedAt = match (true) {
-            $publishAt !== ''                         => date('Y-m-d H:i:s', strtotime($publishAt)),
-            $publish && !empty($existing['published_at']) => $existing['published_at'],
-            $publish                                  => date('Y-m-d H:i:s'),
-            default                                   => $existing['published_at'] ?? null,
+            $scheduling              => date('Y-m-d H:i:s', (int) strtotime($publishAt)),
+            $publish && $alreadyLive => $existing['published_at'],
+            $publish                 => date('Y-m-d H:i:s'),
+            default                  => $existing['published_at'] ?? null,
         };
 
         return [

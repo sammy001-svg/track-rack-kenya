@@ -48,6 +48,36 @@ class Database
                 $e
             );
         }
+
+        $this->alignClock();
+    }
+
+    /**
+     * Put the connection on PHP's clock.
+     *
+     * Dates are written by PHP but compared by MySQL: a blog post is live
+     * when `published_at <= NOW()`. If the two disagree — PHP on
+     * Africa/Nairobi against a server running UTC is the usual pair — then
+     * an article published "now" is stamped three hours ahead of NOW() and
+     * sits there looking scheduled until the server catches up.
+     *
+     * A numeric offset is used rather than a zone name because named zones
+     * need MySQL's timezone tables loaded, which many shared hosts skip.
+     */
+    private function alignClock(): void
+    {
+        $offset = (new \DateTimeImmutable())->format('P');   // e.g. +03:00
+
+        if (preg_match('/^[+-]\d{2}:\d{2}$/', $offset) !== 1) {
+            return;
+        }
+
+        try {
+            $this->pdo->exec("SET time_zone = '{$offset}'");
+        } catch (PDOException) {
+            // Not fatal: the site works, dates are merely judged by the
+            // server's clock rather than PHP's.
+        }
     }
 
     public static function instance(?array $config = null): Database

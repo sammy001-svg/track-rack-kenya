@@ -22,6 +22,12 @@ $isScheduled = $editing && $post['status'] === 'published' && $post['published_a
 
 $publishAt = (string) $val('published_at');
 $publishAt = $publishAt !== '' && strtotime($publishAt) ? date('Y-m-d\TH:i', strtotime($publishAt)) : '';
+
+// Scheduling is off unless this post really is scheduled. After a failed
+// submission, honour what was sent instead — but an unticked box sends
+// nothing at all, so a redisplay is detected from a field that always does.
+$redisplayed = old('title', null) !== null;
+$scheduleOn  = $redisplayed ? (old('schedule', '') !== '') : $isScheduled;
 ?>
 
 <div class="a-spread a-mb">
@@ -161,12 +167,26 @@ $publishAt = $publishAt !== '' && strtotime($publishAt) ? date('Y-m-d\TH:i', str
             <?php endif; ?>
           </div>
 
-          <label class="a-field <?= $err('published_at') ? 'has-error' : '' ?>">
-            <span class="a-label">Publication date</span>
-            <input class="a-input" type="datetime-local" name="published_at" value="<?= e($publishAt) ?>">
+          <div class="a-field <?= $err('published_at') ? 'has-error' : '' ?>">
+            <label class="a-switch">
+              <input type="checkbox" name="schedule" value="1" data-schedule-toggle
+                     <?= $scheduleOn ? 'checked' : '' ?>>
+              <span class="a-switch__text">Schedule for later</span>
+            </label>
+
+            <span class="a-hint" data-schedule-off <?= $scheduleOn ? 'hidden' : '' ?>>
+              Publishing puts the article on the website straight away.
+            </span>
+
+            <div class="a-schedule" data-schedule-panel <?= $scheduleOn ? '' : 'hidden' ?>>
+              <label class="a-label" for="post-published-at">Go live at</label>
+              <input id="post-published-at" class="a-input" type="datetime-local"
+                     name="published_at" value="<?= e($publishAt) ?>">
+              <span class="a-hint">The article stays off the website until this time.</span>
+            </div>
+
             <?php if ($err('published_at')): ?><span class="a-error"><?= e($err('published_at')) ?></span><?php endif; ?>
-            <span class="a-hint">Leave blank to publish now. Set a future date to schedule the post.</span>
-          </label>
+          </div>
 
           <?php if ($editing): ?>
             <dl class="a-def">
@@ -180,8 +200,11 @@ $publishAt = $publishAt !== '' && strtotime($publishAt) ? date('Y-m-d\TH:i', str
           <button class="a-btn a-btn--ghost" type="submit" name="action" value="draft">
             <?= $isLive ? 'Unpublish to draft' : 'Save draft' ?>
           </button>
-          <button class="a-btn" type="submit" name="action" value="publish">
-            <?= $isLive ? 'Update' : ($isScheduled ? 'Update schedule' : 'Publish') ?>
+          <?php // The label follows the switch, so it cannot promise to
+                // schedule an article that is about to go out immediately. ?>
+          <button class="a-btn" type="submit" name="action" value="publish"
+                  data-publish-btn data-live="<?= $isLive ? '1' : '0' ?>">
+            <?= $isLive ? 'Update' : ($scheduleOn ? 'Schedule' : 'Publish') ?>
           </button>
         </div>
       </section>

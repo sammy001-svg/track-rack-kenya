@@ -669,6 +669,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .a-error { display: block; margin-top: .3rem; font-size: .76rem; color: var(--a-red); }
 .a-hint  { display: block; margin-top: .3rem; font-size: .76rem; color: var(--a-faint); }
 
+/* The scheduling fields, revealed by the switch above them. */
+.a-schedule {
+  margin-top: .7rem;
+  padding: .75rem .85rem;
+  border: 1px solid var(--a-line);
+  border-radius: var(--a-radius-sm);
+  background: #FBFAF8;
+}
+.a-schedule[hidden] { display: none; }
+.a-schedule .a-hint { margin-top: .35rem; }
+
 /* Topics already in use, as one-click shortcuts under the topic field. The
    field itself still takes anything typed; these only make it easy to join
    an article to the ones it belongs with. */

@@ -744,6 +744,43 @@
     mark();
   }
 
+  /**
+   * Publishing is immediate. The date field only appears once scheduling is
+   * asked for, so a date left over from an earlier visit cannot quietly
+   * hold an article back.
+   */
+  function initSchedule() {
+    const toggle = $('[data-schedule-toggle]');
+    const panel  = $('[data-schedule-panel]');
+    if (!toggle || !panel) return;
+
+    const off   = $('[data-schedule-off]');
+    const field = $('input[type="datetime-local"]', panel);
+    const btn   = $('[data-publish-btn]');
+
+    const sync = () => {
+      panel.hidden = !toggle.checked;
+      if (off) off.hidden = toggle.checked;
+
+      if (btn) {
+        btn.textContent = toggle.checked
+          ? 'Schedule'
+          : (btn.dataset.live === '1' ? 'Update' : 'Publish');
+      }
+
+      // Ticking the box with nothing in the field would only earn a
+      // validation error, so offer an hour from now to adjust.
+      if (toggle.checked && field && !field.value) {
+        const when = new Date(Date.now() + 60 * 60 * 1000);
+        when.setMinutes(when.getMinutes() - when.getTimezoneOffset());
+        field.value = when.toISOString().slice(0, 16);
+      }
+    };
+
+    toggle.addEventListener('change', sync);
+    sync();
+  }
+
   function boot() {
     initSidebar();
     initFlashes();
@@ -756,6 +793,7 @@
     initSerpPreview();
     initBlogEditor();
     initTopicChips();
+    initSchedule();
   }
 
   if (document.readyState === 'loading') {
