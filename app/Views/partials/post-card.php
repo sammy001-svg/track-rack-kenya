@@ -2,16 +2,22 @@
 /**
  * Article card.
  *
- * Expects:  $post       a row from App\Models\BlogPost
- * Optional: $postSizes  the sizes attribute for the cover
- *           $postEager  load the cover eagerly (above the fold)
- *           $postReveal set false to opt out of the scroll reveal
+ * Expects:  $post        a row from App\Models\BlogPost
+ * Optional: $postSizes   the sizes attribute for the cover
+ *           $postEager   load the cover eagerly (above the fold)
+ *           $postReveal  set false to opt out of the scroll reveal
+ *           $postExcerpt set false to drop the standfirst
  *
- * Shared by the blog index and the home page so the two cannot drift apart.
+ * Shared by the blog index, the home page and the "keep reading" block at
+ * the foot of an article, so the three cannot drift apart.
+ *
+ * Note for callers: this reads $post. On a page that already has its own
+ * $post — the article page does — save and restore it around the loop.
  */
-$sizes  = $postSizes  ?? '(min-width: 960px) 30vw, (min-width: 620px) 45vw, 100vw';
-$eager  = $postEager  ?? false;
-$reveal = $postReveal ?? true;
+$sizes       = $postSizes   ?? '(min-width: 960px) 30vw, (min-width: 620px) 45vw, 100vw';
+$eager       = $postEager   ?? false;
+$reveal      = $postReveal  ?? true;
+$showExcerpt = $postExcerpt ?? true;
 ?>
 <article class="post-card"<?= $reveal ? ' data-reveal' : '' ?>>
   <?php // The title below is the real link; this one is scenery, so it is
@@ -29,7 +35,7 @@ $reveal = $postReveal ?? true;
       <a href="<?= e(url('/blog/' . $post['slug'])) ?>"><?= e($post['title']) ?></a>
     </h3>
 
-    <?php if (!empty($post['excerpt'])): ?>
+    <?php if ($showExcerpt && !empty($post['excerpt'])): ?>
       <p class="post-card__excerpt"><?= e(excerpt($post['excerpt'], 150)) ?></p>
     <?php endif; ?>
 

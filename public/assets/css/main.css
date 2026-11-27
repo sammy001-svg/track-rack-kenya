@@ -593,8 +593,11 @@ p { text-wrap: pretty; }
 .nav__menu {
   position: absolute;
   top: calc(100% + .85rem);
-  left: 50%;
-  translate: -50% 0;
+  /* Anchored to the button's right edge, not centred on it: this is the
+     last item in the nav, and a panel wider than the word above it would
+     otherwise hang off towards the header actions. It opens leftwards
+     into the nav, where there is always room. */
+  right: 0;
   z-index: 60;
   min-width: 16.5rem;
   padding: .45rem;
@@ -3324,6 +3327,9 @@ body.header-hidden .filters { top: 0; }
 .post-more:hover { border-color: var(--text); gap: .8rem; }
 
 /* ---- Index ----------------------------------------------------------- */
+/* The crumbs sit tight above the eyebrow everywhere else; on the blog the
+   masthead wants air between them. (Was an inline style on the element.) */
+.blog-head .eyebrow { margin-top: clamp(1.25rem, 2.5vw, 1.75rem); }
 .blog-head .lede { max-width: 40rem; }
 
 .blog-topics {
@@ -3350,13 +3356,33 @@ body.header-hidden .filters { top: 0; }
   margin-bottom: clamp(2.5rem, 5vw, 4rem);
   border-bottom: 1px solid var(--rule);
 }
+/* That rule divides the lead from the grid beneath it. While the blog has
+   only one article there is no grid, and the rule would close the page off
+   under nothing at all. */
+.post-lead:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
+}
 @media (min-width: 960px) {
   .post-lead { grid-template-columns: 1.4fr 1fr; }
 }
 .post-lead__media,
 .post-card__media {
-  display: block; overflow: hidden; background: var(--bone-deep);
+  display: block; position: relative; overflow: hidden;
+  background: var(--bone-deep);
   border-radius: 3px;
+}
+/* A hairline over the picture, so a photograph shot on white stops at the
+   edge of its frame instead of bleeding into the page. Drawn as an overlay
+   rather than a border, which would fight the aspect ratio. */
+.post-lead__media::after,
+.post-card__media::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--rule-soft);
+  pointer-events: none;
 }
 .post-lead__media { aspect-ratio: 16 / 10; }
 .post-lead__media img,
@@ -3386,25 +3412,78 @@ body.header-hidden .filters { top: 0; }
 @media (min-width: 620px) { .post-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 960px) { .post-grid { grid-template-columns: repeat(3, 1fr); } }
 
-.post-card { display: grid; gap: 1.1rem; align-content: start; }
-.post-card__media { aspect-ratio: 16 / 10; }
-.post-card__body { display: grid; gap: .6rem; justify-items: start; }
+/* While the blog is new a row can hold fewer cards than it has columns, and
+   a lone card beside two empty tracks reads as something that failed to
+   load. The track count follows the number of cards instead. */
+@media (min-width: 620px) {
+  .post-grid--n1 { grid-template-columns: minmax(0, 26rem); }
+}
+@media (min-width: 960px) {
+  .post-grid--n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Cards stretch to the tallest in the row and the byline is pushed to the
+   foot, so the dates line up across the row instead of floating wherever
+   the excerpt happened to stop. Titles and excerpts are clamped to fixed
+   line counts for the same reason: an even grid is most of what separates
+   a considered index from a list of articles. */
+.post-card { display: flex; flex-direction: column; gap: 1.1rem; height: 100%; }
+.post-card__media { aspect-ratio: 16 / 10; flex: none; }
+.post-card__body {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .6rem;
+  flex: 1 1 auto;
+}
+/* align-self: stretch gives the clamp a definite width to measure against;
+   without one the line count is worked out from the text's natural width. */
 .post-card__title {
-  margin: 0;
+  margin: 0; align-self: stretch;
   font-family: var(--display); font-weight: 400;
   font-size: clamp(1.3rem, 2vw, 1.5rem); line-height: 1.22; letter-spacing: -.01em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  line-clamp: 3; overflow: hidden;
 }
-.post-card__excerpt { margin: 0; font-size: .94rem; line-height: 1.6; color: var(--text-muted); }
+.post-card__excerpt {
+  margin: 0; align-self: stretch;
+  font-size: .94rem; line-height: 1.6; color: var(--text-muted);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  line-clamp: 3; overflow: hidden;
+}
+/* The byline sits on the floor of the card, whatever is above it. */
+.post-card .post-meta { margin-top: auto; padding-top: .15rem; }
 
-/* A post with no cover gets a quiet panel rather than a broken frame. */
+/* A post with no cover gets a composed plate rather than a broken frame:
+   the topic, ruled above and below, centred in the frame the photograph
+   would have filled. Several of these in a row still read as a set. */
 .post-card__blank {
   display: grid; place-items: center; width: 100%; height: 100%;
+  padding: 1.5rem;
   background: var(--bone-deep);
+  box-shadow: inset 0 0 0 1px var(--rule-soft);
 }
 .post-card__blank span {
-  font-family: var(--display); font-size: clamp(3rem, 6vw, 4.5rem); font-weight: 300;
-  color: var(--tan-pale); line-height: 1;
+  position: relative;
+  padding-block: .85rem;
+  font-family: var(--display);
+  font-size: clamp(.95rem, 1.5vw, 1.15rem);
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: .02em;
+  color: var(--text-muted);
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
 }
+.post-card__blank span::before,
+.post-card__blank span::after {
+  content: "";
+  position: absolute;
+  left: 50%; translate: -50% 0;
+  width: 2.25rem; height: 1px;
+  background: var(--tan);
+  opacity: .5;
+}
+.post-card__blank span::before { top: 0; }
+.post-card__blank span::after  { bottom: 0; }
 
 .blog-empty {
   max-width: 38rem; padding: clamp(2rem, 5vw, 3.5rem) 0;

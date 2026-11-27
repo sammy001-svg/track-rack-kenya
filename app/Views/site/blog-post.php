@@ -101,31 +101,22 @@ $title   = (string) $post['title'];
         </a>
       </div>
 
-      <div class="post-grid">
-        <?php foreach ($related as $r): ?>
-          <article class="post-card">
-            <a class="post-card__media" href="<?= e(url('/blog/' . $r['slug'])) ?>" tabindex="-1" aria-hidden="true">
-              <?php if (!empty($r['cover_image'])): ?>
-                <?= picture(image($r['cover_image']), (string) ($r['cover_alt'] ?? ''), [
-                    'loading' => 'lazy', 'decoding' => 'async', 'width' => 1200, 'height' => 750,
-                    'sizes' => '(min-width: 960px) 30vw, (min-width: 620px) 45vw, 100vw',
-                ]) ?>
-              <?php else: ?>
-                <span class="post-card__blank" aria-hidden="true"><span><?= e(mb_substr((string) ($r['topic'] ?: 'Tack Rack'), 0, 1)) ?></span></span>
-              <?php endif; ?>
-            </a>
-            <div class="post-card__body">
-              <?php if (!empty($r['topic'])): ?>
-                <a class="post-topic" href="<?= e(url('/blog?topic=' . rawurlencode($r['topic']))) ?>"><?= e($r['topic']) ?></a>
-              <?php endif; ?>
-              <h3 class="post-card__title"><a href="<?= e(url('/blog/' . $r['slug'])) ?>"><?= e($r['title']) ?></a></h3>
-              <p class="post-meta">
-                <time datetime="<?= e(date('Y-m-d', strtotime((string) $r['published_at']))) ?>"><?= e(pretty_date($r['published_at'])) ?></time>
-                <span aria-hidden="true">&middot;</span><?= (int) $r['reading_minutes'] ?> min read
-              </p>
-            </div>
-          </article>
+      <div class="post-grid post-grid--n<?= min(3, count($related)) ?>">
+        <?php // The same card as the index and the home page, so all three
+              // stay in step. No excerpt: these sit under a finished article
+              // and only need to offer somewhere to go next.
+              //
+              // The partial reads $post, which on this page is the article
+              // being shown, so it is put back afterwards. ?>
+        <?php
+          $article     = $post;
+          $postExcerpt = false;
+          $postReveal  = false;
+        ?>
+        <?php foreach ($related as $post): ?>
+          <?php require APP_PATH . '/Views/partials/post-card.php'; ?>
         <?php endforeach; ?>
+        <?php $post = $article; ?>
       </div>
     </div>
   </section>

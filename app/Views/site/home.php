@@ -297,7 +297,9 @@ $chapterAlt = [
       </p>
     </div>
 
-    <div class="post-grid">
+    <?php // The modifier keeps the row from standing open while the blog is
+          // still only one or two articles old. ?>
+    <div class="post-grid post-grid--n<?= min(3, count($journal)) ?>">
       <?php foreach ($journal as $post): ?>
         <?php require APP_PATH . '/Views/partials/post-card.php'; ?>
       <?php endforeach; ?>

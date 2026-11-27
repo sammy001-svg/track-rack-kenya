@@ -94,16 +94,16 @@ $overClass = !empty($overHeader) ? ' header--over' : '';
       <a class="nav__link" href="<?= e(url('/heritage')) ?>" <?= is_active('/heritage') ? 'aria-current="page"' : '' ?>>Heritage</a>
 
       <?php if ($hasBlog): ?>
-        <?php // Contact opens onto the two pages a reader who is not shopping
-              // wants: what we have written, and how to reach us. With no
-              // published article there is nothing to open onto, so it stays
-              // the plain link it was. The button itself is not a page, so it
-              // takes the "you are here" mark through a class, leaving
-              // aria-current to the link inside that really is the page. ?>
+        <?php // "More" holds the two pages a reader who is not shopping wants:
+              // what we have written, and how to reach us. With no published
+              // article there is only one of them, so it reverts to the plain
+              // Contact link rather than a menu of one. The button itself is
+              // not a page, so it takes the "you are here" mark through a
+              // class, leaving aria-current to the link inside that is. ?>
         <div class="nav__item nav__item--plain">
           <button class="nav__link nav__toggle<?= is_active('/contact') || is_active('/blog') ? ' is-current' : '' ?>"
                   type="button" aria-expanded="false" aria-haspopup="true">
-            Contact
+            More
             <svg width="10" height="7" viewBox="0 0 10 7" fill="none" aria-hidden="true">
               <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
             </svg>

@@ -213,8 +213,14 @@ function pretty_date(?string $datetime, bool $withTime = false): string
 function post_cover(array $post, string $sizes, bool $eager = false): string
 {
     if (empty($post['cover_image'])) {
+        // Set the topic as a plate rather than blowing up its first letter.
+        // One giant glyph reads as a missing image; a ruled, letterspaced
+        // label reads as a decision, which is what we want when several
+        // articles in a row have no photograph.
+        $label = trim((string) ($post['topic'] ?? '')) ?: 'Tack Rack';
+
         return '<span class="post-card__blank" aria-hidden="true"><span>'
-            . e(mb_substr((string) ($post['topic'] ?: 'Tack Rack'), 0, 1)) . '</span></span>';
+            . e($label) . '</span></span>';
     }
 
     return picture(image($post['cover_image']), (string) ($post['cover_alt'] ?? ''), [

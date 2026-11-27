@@ -23,7 +23,7 @@
       <?php endif; ?>
     </ul>
 
-    <p class="eyebrow" style="margin-top:1.5rem">From the workshop</p>
+    <p class="eyebrow">From the workshop</p>
     <h1><?= $topic !== null ? e($topic) : 'The Tack Rack Blog' ?></h1>
     <p class="lede">
       <?php if ($topic !== null): ?>
@@ -91,7 +91,7 @@
     <?php endif; ?>
 
     <?php if ($posts !== []): ?>
-      <div class="post-grid">
+      <div class="post-grid post-grid--n<?= min(3, count($posts)) ?>">
         <?php foreach ($posts as $post): ?>
           <?php require APP_PATH . '/Views/partials/post-card.php'; ?>
         <?php endforeach; ?>
