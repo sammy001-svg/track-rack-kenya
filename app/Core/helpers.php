@@ -205,6 +205,46 @@ function pretty_date(?string $datetime, bool $withTime = false): string
     return $ts === false ? '' : date($withTime ? 'j M Y, H:i' : 'j M Y', $ts);
 }
 
+/**
+ * An article's cover picture, or a typographic panel bearing the first letter
+ * of its topic when it has none — so a grid of cards never opens a hole where
+ * a photograph was expected.
+ */
+function post_cover(array $post, string $sizes, bool $eager = false): string
+{
+    if (empty($post['cover_image'])) {
+        return '<span class="post-card__blank" aria-hidden="true"><span>'
+            . e(mb_substr((string) ($post['topic'] ?: 'Tack Rack'), 0, 1)) . '</span></span>';
+    }
+
+    return picture(image($post['cover_image']), (string) ($post['cover_alt'] ?? ''), [
+        'loading'  => $eager ? 'eager' : 'lazy',
+        'decoding' => 'async',
+        'sizes'    => $sizes,
+        'width'    => 1200,
+        'height'   => 750,
+    ]);
+}
+
+/** An article's standing byline: "12 Aug 2026 · 4 min read". */
+function post_meta(array $post): string
+{
+    $published = (string) ($post['published_at'] ?? '');
+    $stamp     = $published !== '' ? strtotime($published) : false;
+
+    $out = $stamp === false
+        ? ''
+        : '<time datetime="' . e(date('Y-m-d', $stamp)) . '">' . e(pretty_date($published)) . '</time>';
+
+    $minutes = (int) ($post['reading_minutes'] ?? 0);
+
+    if ($minutes > 0) {
+        $out .= ($out === '' ? '' : '<span aria-hidden="true">&middot;</span>') . $minutes . ' min read';
+    }
+
+    return $out;
+}
+
 /** "3 hours ago" */
 function time_ago(?string $datetime): string
 {

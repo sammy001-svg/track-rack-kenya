@@ -5,11 +5,12 @@
  *
  * It reads top to bottom as one piece: an opening, a statement, three chapters
  * for the three departments, the pieces themselves, the two things Tack Rack
- * does that a catalogue cannot, and where to find us.
+ * does that a catalogue cannot, what we have written down, and where to find us.
  *
  * @var array $departments  each pillar with its sections and counts
  * @var array $services     the active services
  * @var array $selected     a few products to stand for the rest
+ * @var array $journal      the three most recent articles, or none
  */
 
 $catalogueCount = 0;
@@ -278,7 +279,44 @@ $chapterAlt = [
 <?php endif; ?>
 
 <!-- ================================================================
-     7 — Where to find us, and how to ask
+     7 — The same knowledge, written down
+     ================================================================ -->
+<?php if ($journal !== []): ?>
+<section class="hp-journal">
+  <div class="shell shell--wide">
+    <div class="hp-journal__head" data-reveal>
+      <div>
+        <?php // Not "From the workshop" — the section directly above this one
+              // is the workshop, and the repetition reads as a mistake. ?>
+        <p class="hp-head__eyebrow">The blog</p>
+        <h2 class="hp-head__title">What we know, written down.</h2>
+      </div>
+      <p class="hp-head__lede">
+        Saddle fitting, horse care and the kit worth knowing about &mdash; written by
+        the people who fit it, mend it and stock it.
+      </p>
+    </div>
+
+    <div class="post-grid">
+      <?php foreach ($journal as $post): ?>
+        <?php require APP_PATH . '/Views/partials/post-card.php'; ?>
+      <?php endforeach; ?>
+    </div>
+
+    <p class="hp-journal__more" data-reveal>
+      <a class="hp-cta hp-cta--dark" href="<?= e(url('/blog')) ?>">
+        Read the blog
+        <svg width="15" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true">
+          <path d="M9 1l4 4-4 4M13 5H1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </p>
+  </div>
+</section>
+<?php endif; ?>
+
+<!-- ================================================================
+     8 — Where to find us, and how to ask
      ================================================================ -->
 <section class="hp-visit">
   <div class="shell shell--wide">

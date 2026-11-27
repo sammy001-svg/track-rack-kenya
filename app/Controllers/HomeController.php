@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\Schema;
 use App\Core\Seo;
+use App\Models\BlogPost;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Service;
@@ -43,6 +44,10 @@ class HomeController extends Controller
             // Three pieces to stand for the catalogue. showcase() spreads
             // its picks across categories, so they are not three girths.
             'selected'    => array_slice($products->showcase(6), 0, 6),
+            // The three most recent articles. Empty until something is
+            // published, and the section hides itself rather than sitting
+            // there announcing that nothing has been written.
+            'journal'     => (new BlogPost())->published(3),
         ]);
     }
 }

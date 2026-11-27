@@ -7,27 +7,8 @@
  * @var int     $page, $pages, $total
  */
 
-/** The cover, or a typographic panel when a post has none. */
-$cover = static function (array $post, string $sizes, bool $eager = false): string {
-    if (empty($post['cover_image'])) {
-        return '<span class="post-card__blank" aria-hidden="true"><span>'
-            . e(mb_substr((string) ($post['topic'] ?: 'Tack Rack'), 0, 1)) . '</span></span>';
-    }
-
-    return picture(image($post['cover_image']), (string) ($post['cover_alt'] ?? ''), [
-        'loading'  => $eager ? 'eager' : 'lazy',
-        'decoding' => 'async',
-        'sizes'    => $sizes,
-        'width'    => 1200,
-        'height'   => 750,
-    ]);
-};
-
-$meta = static fn (array $post): string =>
-    '<time datetime="' . e(date('Y-m-d', strtotime((string) $post['published_at']))) . '">'
-    . e(pretty_date($post['published_at'])) . '</time>'
-    . '<span aria-hidden="true">&middot;</span>'
-    . e((int) $post['reading_minutes']) . ' min read';
+// The cover and byline live in post_cover() / post_meta() so the cards here,
+// the lead story below and the three on the home page stay identical.
 ?>
 
 <header class="page-head blog-head">
@@ -88,7 +69,7 @@ $meta = static fn (array $post): string =>
     <?php if ($lead !== null): ?>
       <article class="post-lead" data-reveal>
         <a class="post-lead__media" href="<?= e(url('/blog/' . $lead['slug'])) ?>" tabindex="-1" aria-hidden="true">
-          <?= $cover($lead, '(min-width: 960px) 58vw, 100vw', true) ?>
+          <?= post_cover($lead, '(min-width: 960px) 58vw, 100vw', true) ?>
         </a>
         <div class="post-lead__body">
           <?php if (!empty($lead['topic'])): ?>
@@ -100,7 +81,7 @@ $meta = static fn (array $post): string =>
           <?php if (!empty($lead['excerpt'])): ?>
             <p class="post-lead__excerpt"><?= e($lead['excerpt']) ?></p>
           <?php endif; ?>
-          <p class="post-meta"><?= $meta($lead) ?></p>
+          <p class="post-meta"><?= post_meta($lead) ?></p>
           <a class="post-more" href="<?= e(url('/blog/' . $lead['slug'])) ?>">
             Read the article
             <svg width="14" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M9 1l4 4-4 4M13 5H1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -112,23 +93,7 @@ $meta = static fn (array $post): string =>
     <?php if ($posts !== []): ?>
       <div class="post-grid">
         <?php foreach ($posts as $post): ?>
-          <article class="post-card" data-reveal>
-            <a class="post-card__media" href="<?= e(url('/blog/' . $post['slug'])) ?>" tabindex="-1" aria-hidden="true">
-              <?= $cover($post, '(min-width: 960px) 30vw, (min-width: 620px) 45vw, 100vw') ?>
-            </a>
-            <div class="post-card__body">
-              <?php if (!empty($post['topic'])): ?>
-                <a class="post-topic" href="<?= e(url('/blog?topic=' . rawurlencode($post['topic']))) ?>"><?= e($post['topic']) ?></a>
-              <?php endif; ?>
-              <h3 class="post-card__title">
-                <a href="<?= e(url('/blog/' . $post['slug'])) ?>"><?= e($post['title']) ?></a>
-              </h3>
-              <?php if (!empty($post['excerpt'])): ?>
-                <p class="post-card__excerpt"><?= e(excerpt($post['excerpt'], 150)) ?></p>
-              <?php endif; ?>
-              <p class="post-meta"><?= $meta($post) ?></p>
-            </div>
-          </article>
+          <?php require APP_PATH . '/Views/partials/post-card.php'; ?>
         <?php endforeach; ?>
       </div>
     <?php endif; ?>

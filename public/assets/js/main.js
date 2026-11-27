@@ -97,11 +97,23 @@
       item.addEventListener('mouseenter', open);
       item.addEventListener('mouseleave', closeSoon);
 
-      const mega = $('.mega', item);
-      if (mega) {
-        mega.addEventListener('mouseenter', () => window.clearTimeout(closeTimer));
-        mega.addEventListener('mouseleave', closeSoon);
+      // The panel sits below the button with a gap the pointer crosses, so
+      // hovering it has to count as still being on the item. Either kind of
+      // panel: the department mega menu, or the small Contact dropdown.
+      const panel = $('.mega, .nav__menu', item);
+      if (panel) {
+        panel.addEventListener('mouseenter', () => window.clearTimeout(closeTimer));
+        panel.addEventListener('mouseleave', closeSoon);
       }
+
+      // Keyboard reaches these the same way it always has: Enter on the
+      // button opens the panel, which is what makes its links tabbable.
+      // Once focus leaves the item entirely, close it again.
+      item.addEventListener('focusout', () => {
+        window.setTimeout(() => {
+          if (!item.contains(document.activeElement)) close();
+        }, 0);
+      });
     });
 
     document.addEventListener('keydown', (e) => {

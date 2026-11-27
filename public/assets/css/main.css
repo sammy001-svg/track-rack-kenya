@@ -431,10 +431,15 @@ p { text-wrap: pretty; }
   transition: transform .4s var(--ease-out);
 }
 
+/* .is-current is for a nav button that opens onto the page you are on: it
+   earns the mark without claiming to be that page to a screen reader. */
 .nav__link:hover::after,
+.nav__link.is-current::after,
 .nav__link[aria-current="page"]::after { transform: scaleX(1); transform-origin: left; }
 
+.nav__link.is-current,
 .nav__link[aria-current="page"] { color: var(--tan); }
+.header--over .nav__link.is-current,
 .header--over .nav__link[aria-current="page"] { color: var(--bone); }
 
 /* --- Mega menu --- */
@@ -579,8 +584,80 @@ p { text-wrap: pretty; }
 /* The sections stay the anchor points. */
 .mega__list > li > a { font-weight: 500; color: var(--text); }
 
+/* --- Small nav dropdown (Contact) ---------------------------------------
+   The departments open the full-width mega panel. Contact opens onto two
+   pages, so it gets a panel the size of its contents, anchored under the
+   button rather than stretched across the window. */
+.nav__item--plain { position: relative; }
 
+.nav__menu {
+  position: absolute;
+  top: calc(100% + .85rem);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 60;
+  min-width: 16.5rem;
+  padding: .45rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  box-shadow: var(--lift-2);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-.35rem);
+  transition: opacity .22s var(--ease), transform .22s var(--ease), visibility .22s;
+}
 
+/* The gap between button and panel would drop the hover; this bridges it. */
+.nav__menu::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  top: -.9rem;
+  height: .9rem;
+}
+
+.nav__item--plain.is-open .nav__menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.nav__menu a {
+  display: block;
+  padding: .6rem .75rem;
+  border-radius: 2px;
+  text-decoration: none;
+  color: var(--text);
+  transition: background-color .18s var(--ease), color .18s var(--ease);
+}
+
+.nav__menu a:hover,
+.nav__menu a:focus-visible { background: var(--bone); }
+
+.nav__menu-label {
+  display: block;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+
+.nav__menu-note {
+  display: block;
+  margin-top: .15rem;
+  font-size: .76rem;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+.nav__menu a[aria-current="page"] .nav__menu-label { color: var(--tan); }
+
+/* The panel is always on paper, so it keeps its own colours even while the
+   header is transparent over the hero and the nav text has gone bone. */
+.header--over .nav__menu a { color: var(--text); }
 
 
 /* --- Header actions --- */
@@ -3118,7 +3195,31 @@ body.header-hidden .filters { top: 0; }
 .hp-feature--dark .hp-feature__body p { color: rgba(247, 244, 239, .72); }
 .hp-feature--dark .hp-head__eyebrow { color: var(--brass); }
 
-/* ---- 7. Where to find us ------------------------------------------- */
+/* ---- 7. The same knowledge, written down --------------------------- */
+.hp-journal {
+  background: var(--bone);
+  padding-block: var(--section);
+}
+
+/* The heading sits beside its lede on a wide screen, so three cards start
+   higher up the page and the section does not run long. */
+.hp-journal__head {
+  display: grid;
+  gap: 1rem 3rem;
+  align-items: end;
+  margin-bottom: clamp(2rem, 4vw, 3rem);
+}
+
+@media (min-width: 900px) {
+  .hp-journal__head { grid-template-columns: 1.15fr 1fr; }
+  .hp-journal__head .hp-head__lede { margin-top: 0; }
+}
+
+.hp-journal__more {
+  margin: clamp(2rem, 4vw, 3rem) 0 0;
+}
+
+/* ---- 8. Where to find us ------------------------------------------- */
 .hp-visit {
   background: var(--paper);
   padding-block: var(--section);

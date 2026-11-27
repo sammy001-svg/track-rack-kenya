@@ -92,10 +92,37 @@ $overClass = !empty($overHeader) ? ' header--over' : '';
 
       <a class="nav__link" href="<?= e(url('/services')) ?>" <?= is_active('/services') ? 'aria-current="page"' : '' ?>>Services</a>
       <a class="nav__link" href="<?= e(url('/heritage')) ?>" <?= is_active('/heritage') ? 'aria-current="page"' : '' ?>>Heritage</a>
+
       <?php if ($hasBlog): ?>
-        <a class="nav__link" href="<?= e(url('/blog')) ?>" <?= is_active('/blog') ? 'aria-current="page"' : '' ?>>Blog</a>
+        <?php // Contact opens onto the two pages a reader who is not shopping
+              // wants: what we have written, and how to reach us. With no
+              // published article there is nothing to open onto, so it stays
+              // the plain link it was. The button itself is not a page, so it
+              // takes the "you are here" mark through a class, leaving
+              // aria-current to the link inside that really is the page. ?>
+        <div class="nav__item nav__item--plain">
+          <button class="nav__link nav__toggle<?= is_active('/contact') || is_active('/blog') ? ' is-current' : '' ?>"
+                  type="button" aria-expanded="false" aria-haspopup="true">
+            Contact
+            <svg width="10" height="7" viewBox="0 0 10 7" fill="none" aria-hidden="true">
+              <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <div class="nav__menu">
+            <a href="<?= e(url('/blog')) ?>" <?= is_active('/blog') ? 'aria-current="page"' : '' ?>>
+              <span class="nav__menu-label">Blog</span>
+              <span class="nav__menu-note">Fitting, care and kit, written down</span>
+            </a>
+            <a href="<?= e(url('/contact')) ?>" <?= is_active('/contact') ? 'aria-current="page"' : '' ?>>
+              <span class="nav__menu-label">Contact</span>
+              <span class="nav__menu-note">Find the shop, call or write to us</span>
+            </a>
+          </div>
+        </div>
+      <?php else: ?>
+        <a class="nav__link" href="<?= e(url('/contact')) ?>" <?= is_active('/contact') ? 'aria-current="page"' : '' ?>>Contact</a>
       <?php endif; ?>
-      <a class="nav__link" href="<?= e(url('/contact')) ?>" <?= is_active('/contact') ? 'aria-current="page"' : '' ?>>Contact</a>
     </nav>
 
     <div class="header__actions">
@@ -153,8 +180,9 @@ $overClass = !empty($overHeader) ? ' header--over' : '';
   <div class="drawer__group">
     <a href="<?= e(url('/shop')) ?>">Full catalogue</a>
     <a href="<?= e(url('/heritage')) ?>">Our heritage</a>
-    <?php if ($hasBlog): ?><a href="<?= e(url('/blog')) ?>">Blog</a><?php endif; ?>
     <a href="<?= e(url('/page/how-to-order')) ?>">How to order</a>
+    <?php // Kept next to Contact, as they are on the desktop nav. ?>
+    <?php if ($hasBlog): ?><a href="<?= e(url('/blog')) ?>">Blog</a><?php endif; ?>
     <a href="<?= e(url('/contact')) ?>">Contact us</a>
     <a href="<?= e(url('/quote')) ?>">Quote list<?= $quoteQty > 0 ? ' (' . (int) $quoteQty . ')' : '' ?></a>
     <?php if (App\Core\CustomerAuth::check()): ?>
