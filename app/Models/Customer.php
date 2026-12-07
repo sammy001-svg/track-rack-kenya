@@ -48,13 +48,21 @@ class Customer extends Model
         return $token;
     }
 
+    /**
+     * The expiry is compared against PHP's clock, not MySQL's NOW().
+     *
+     * `reset_expires_at` is stamped an hour ahead by PHP, so judging it by
+     * MySQL's clock means a disagreement between the two either kills the
+     * link before the customer can use it or keeps it alive long after the
+     * hour is up. See Model::now().
+     */
     public function findByResetToken(string $token): ?array
     {
         return $this->db()->one(
             'SELECT * FROM `customers`
-             WHERE `reset_token` = :token AND `reset_expires_at` > NOW() AND `is_active` = 1
+             WHERE `reset_token` = :token AND `reset_expires_at` > :now AND `is_active` = 1
              LIMIT 1',
-            ['token' => hash('sha256', $token)]
+            ['token' => hash('sha256', $token), 'now' => self::now()]
         );
     }
 

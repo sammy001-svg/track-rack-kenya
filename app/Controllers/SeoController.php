@@ -3,6 +3,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
+use App\Models\BlogPost;
 
 class SeoController extends Controller
 {
@@ -33,11 +34,9 @@ class SeoController extends Controller
         ];
 
         // The blog index and its posts, but only once something is published.
-        $posts = $db->all(
-            "SELECT `slug`, `updated_at`, `published_at` FROM `blog_posts`
-              WHERE `status` = 'published' AND `published_at` IS NOT NULL AND `published_at` <= NOW()
-              ORDER BY `published_at` DESC"
-        );
+        // BlogPost owns the definition of "live" so that an article reaching
+        // the sitemap and an article reaching the website are the same event.
+        $posts = (new BlogPost())->liveForSitemap();
 
         if ($posts !== []) {
             $urls[] = [

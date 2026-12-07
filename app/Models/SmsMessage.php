@@ -40,10 +40,25 @@ class SmsMessage extends Model
      * message but before the row was marked sent. Without the lock check the
      * next run would find it still queued and send it again, and the
      * customer would get the same text twice.
+     *
+     * `due_at` and `locked_at` are both stamped by PHP, so the moment they
+     * are judged against is bound from PHP too rather than read out of
+     * MySQL's NOW(). See Model::now(): two clocks either side of the
+     * comparison would leave messages sitting in the queue for however much
+     * the two disagree.
      */
-    private const DUE = "`status` = 'queued'
-        AND `due_at` <= NOW()
-        AND (`locked_at` IS NULL OR `locked_at` < DATE_SUB(NOW(), INTERVAL " . self::STALE_MINUTES . " MINUTE))";
+    private const DUE = '`status` = \'queued\'
+        AND `due_at` <= :due_now
+        AND (`locked_at` IS NULL OR `locked_at` < :stale_before)';
+
+    /** @return array{due_now:string, stale_before:string} */
+    private static function dueParams(): array
+    {
+        return [
+            'due_now'      => self::now(),
+            'stale_before' => date('Y-m-d H:i:s', time() - self::STALE_MINUTES * 60),
+        ];
+    }
 
     public const STATUSES = [
         'queued'    => 'Queued',
@@ -80,21 +95,22 @@ class SmsMessage extends Model
     public function due(int $limit = 40): array
     {
         return $this->db()->all(
-            'SELECT * FROM `sms_messages` WHERE ' . self::DUE . ' ORDER BY `id` ASC LIMIT ' . max(1, $limit)
+            'SELECT * FROM `sms_messages` WHERE ' . self::DUE . ' ORDER BY `id` ASC LIMIT ' . max(1, $limit),
+            self::dueParams()
         );
     }
 
     public function countDue(): int
     {
-        return $this->count(self::DUE);
+        return $this->count(self::DUE, self::dueParams());
     }
 
     /** Mark a message as being sent right now, before the attempt is made. */
     public function claim(int $id): void
     {
         $this->db()->run(
-            'UPDATE `sms_messages` SET `locked_at` = NOW(), `attempts` = `attempts` + 1 WHERE `id` = :id',
-            ['id' => $id]
+            'UPDATE `sms_messages` SET `locked_at` = :now, `attempts` = `attempts` + 1 WHERE `id` = :id',
+            ['now' => self::now(), 'id' => $id]
         );
     }
 
@@ -144,7 +160,8 @@ class SmsMessage extends Model
                 SET `locked_at` = NULL
               WHERE `status` = 'queued'
                 AND `locked_at` IS NOT NULL
-                AND `locked_at` < DATE_SUB(NOW(), INTERVAL " . self::STALE_MINUTES . " MINUTE)"
+                AND `locked_at` < :stale_before",
+            ['stale_before' => self::dueParams()['stale_before']]
         )->rowCount();
     }
 
@@ -223,7 +240,8 @@ class SmsMessage extends Model
         return $this->db()->run(
             "DELETE FROM `sms_messages`
               WHERE `status` = 'sent'
-                AND `sent_at` < DATE_SUB(NOW(), INTERVAL " . max(1, $days) . " DAY)"
+                AND `sent_at` < :before",
+            ['before' => date('Y-m-d H:i:s', time() - max(1, $days) * 86400)]
         )->rowCount();
     }
 }

@@ -497,6 +497,22 @@ verify on the page is the thing that actually risks a penalty.
   email address are attached to the new account automatically
 - **Images are optimised where possible.** GD downscales anything over 1600px and writes a
   WebP alongside. Where GD is missing, files are stored as uploaded rather than failing
+- **Publishing is immediate.** A blog post reaches the homepage, the blog index and
+  `sitemap.xml` in the same second it is published. It is held back only when *Schedule
+  this post* is ticked, and then only until the date on it
+- **One clock decides.** Dates the application writes are compared against PHP's clock,
+  never MySQL's `NOW()` — see `App\Core\Model::now()`. Two clocks either side of
+  "has this moment arrived?" is how a post published now stays invisible for three hours
+  on a host whose MySQL runs on UTC. The same rule governs the SMS queue's `due_at` and
+  password-reset expiry. `php bin/check-clock.php` reports what the two clocks say and
+  whether anything is being held back; `php bin/check-publishing.php` is the regression
+  test, and it deliberately shoves the database's clock three hours either way to prove
+  the answer does not move
+- **Pages are not cached by proxies without asking.** Every response from the front
+  controller carries `Cache-Control: no-cache, must-revalidate`, so a CDN or company
+  proxy revalidates rather than serving a copy taken before an article existed. Static
+  assets are untouched — Apache serves those from disk with the long expiry in
+  `public/.htaccess`
 
 ---
 

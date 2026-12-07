@@ -26,6 +26,22 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-XSS-Protection: 0');
 
+// Pages are assembled per request and must not be served from a cache that
+// has not checked with us first.
+//
+// Without a Cache-Control header a caching proxy is entitled to guess how
+// long a page stays fresh, and the guess is commonly minutes to hours. That
+// is invisible in development, where there is no proxy, and shows up on the
+// live site as a newly published article not appearing until later — the
+// page is current, but a cache in front of it is still handing out the copy
+// it took before the article existed.
+//
+// "no-cache" does not mean "do not store": it means store it, but
+// revalidate before reusing it. Caches and browsers keep working; they just
+// have to ask. Static assets are unaffected — they are served by Apache
+// straight from disk and keep the long expiry set in public/.htaccess.
+header('Cache-Control: no-cache, must-revalidate');
+
 $router = new Router();
 
 $auth     = [[Auth::class, 'requireLogin']];

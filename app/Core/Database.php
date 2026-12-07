@@ -55,14 +55,21 @@ class Database
     /**
      * Put the connection on PHP's clock.
      *
-     * Dates are written by PHP but compared by MySQL: a blog post is live
-     * when `published_at <= NOW()`. If the two disagree — PHP on
-     * Africa/Nairobi against a server running UTC is the usual pair — then
-     * an article published "now" is stamped three hours ahead of NOW() and
-     * sits there looking scheduled until the server catches up.
+     * This matters for the columns MySQL fills in by itself — the
+     * `created_at DEFAULT CURRENT_TIMESTAMP` on nearly every table. Without
+     * it, a server running UTC stamps every new order and enquiry three
+     * hours behind the time the shop is actually open.
      *
      * A numeric offset is used rather than a zone name because named zones
      * need MySQL's timezone tables loaded, which many shared hosts skip.
+     *
+     * Note what this is *not* for. It used to be the only thing standing
+     * between a freshly published article and three hours of invisibility,
+     * because the site asked MySQL whether a PHP-written date had arrived.
+     * That was too much to rest on one `SET time_zone` that a host is free
+     * to refuse — and it is refused, silently, below. Those decisions now
+     * bind the moment from PHP instead; see Model::now(). This is a
+     * convenience for the database's own defaults, nothing more.
      */
     private function alignClock(): void
     {

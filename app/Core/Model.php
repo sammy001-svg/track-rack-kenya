@@ -6,6 +6,29 @@ abstract class Model
     protected string $table;
     protected string $primaryKey = 'id';
 
+    /**
+     * The present moment, by PHP's clock, for comparing against a column
+     * that PHP wrote.
+     *
+     * Use this in place of MySQL's NOW() whenever the value on the other
+     * side of the comparison was written by the application. A blog post is
+     * live when `published_at` has arrived; an SMS is due when `due_at` has
+     * arrived. Both of those dates are stamped by PHP, so asking MySQL what
+     * time it is puts two different clocks either side of the question, and
+     * the answer is wrong by however much they disagree.
+     *
+     * That is not hypothetical. PHP runs on Africa/Nairobi here while a
+     * shared host's MySQL commonly runs on UTC, which makes anything
+     * published "now" sit invisible for three hours; and `SET time_zone`,
+     * the usual remedy, is refused outright by hosts that have not loaded
+     * MySQL's timezone tables. One clock asking and answering cannot
+     * disagree with itself.
+     */
+    protected static function now(): string
+    {
+        return date('Y-m-d H:i:s');
+    }
+
     protected function db(): Database
     {
         return Database::instance();
