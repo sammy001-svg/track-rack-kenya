@@ -3,6 +3,7 @@ namespace App\Controllers\Admin;
 
 use App\Core\Controller;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\Session;
 use App\Models\Booking;
 
@@ -106,7 +107,33 @@ class BookingController extends Controller
                     . e(setting('contact_phone')) . '.</p>'
             );
 
-            Session::flash('success', 'Booking updated and the customer has been emailed.');
+            $texted = Notify::bookingStatus([
+                'reference' => $booking['reference'],
+                'name'      => $booking['name'],
+                'phone'     => $booking['phone'],
+                'at_yard'   => $booking['at_yard'],
+                'location'  => $booking['location'],
+                'status'    => $status,
+            ], $when);
+
+            Session::flash('success', $texted > 0
+                ? 'Booking updated. The customer has been emailed and a text is on its way.'
+                : 'Booking updated and the customer has been emailed.');
+        } elseif ($status === 'cancelled' && $booking['status'] !== $status && isset($_POST['notify'])) {
+            // The confirmation email above is written for a confirmed fitting
+            // and cannot carry a cancellation, so email still says nothing
+            // here. A text can, and a customer who has set a morning aside
+            // for a fitting that is no longer happening should be told.
+            $texted = Notify::bookingStatus([
+                'reference' => $booking['reference'],
+                'name'      => $booking['name'],
+                'phone'     => $booking['phone'],
+                'status'    => $status,
+            ]);
+
+            Session::flash('success', $texted > 0
+                ? 'Booking cancelled and the customer is being texted.'
+                : 'Booking cancelled.');
         } else {
             Session::flash('success', 'Booking updated.');
         }

@@ -119,6 +119,11 @@ $wa    = whatsapp_link('Hello ' . $quote['customer_name'] . ', regarding your Ta
             </div>
             <span class="a-hint">For your records and reporting.</span>
           </label>
+
+          <label class="a-check">
+            <input type="checkbox" name="notify" value="1" checked>
+            Text the customer when the status changes
+          </label>
         </div>
         <div class="a-panel__foot">
           <button class="a-btn a-btn--block" type="submit">Update quote</button>

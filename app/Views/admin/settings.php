@@ -5,6 +5,11 @@ $groupTitles = [
     'contact' => ['Contact details', 'Shown in the header, footer, contact page and quote emails.'],
     'social'  => ['Social profiles', 'Leave a field blank to hide that icon.'],
     'quotes'  => ['Quote handling', 'Where requests are sent and how references are formed.'],
+    'sms'     => [
+        'Text messages',
+        'Notifications sent through Shanfix SMS. Credentials come from your Shanfix account; '
+        . 'the shop telephone number above is always alerted, and any number added here is alerted as well.',
+    ],
 ];
 ?>
 

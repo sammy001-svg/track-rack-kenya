@@ -2,6 +2,7 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Controller;
+use App\Core\Notify;
 use App\Core\Session;
 use App\Models\Quote;
 
@@ -50,22 +51,32 @@ class QuoteController extends Controller
     {
         $quoteId = (int) $id;
         $model   = new Quote();
+        $quote   = $model->find($quoteId);
 
-        if ($model->find($quoteId) === null) {
+        if ($quote === null) {
             Session::flash('error', 'That quote request no longer exists.');
             $this->redirect('/admin/quotes');
         }
 
         $status = (string) ($_POST['status'] ?? 'new');
+        $status = array_key_exists($status, Quote::STATUSES) ? $status : 'new';
         $total  = trim((string) ($_POST['quoted_total'] ?? ''));
 
         $model->updateById($quoteId, [
-            'status'       => array_key_exists($status, Quote::STATUSES) ? $status : 'new',
+            'status'       => $status,
             'admin_notes'  => trim((string) ($_POST['admin_notes'] ?? '')) ?: null,
             'quoted_total' => is_numeric($total) ? round((float) $total, 2) : null,
         ]);
 
-        Session::flash('success', 'Quote updated.');
+        // Only on a real change of status, and only when asked for: the notes
+        // form on the same screen posts here too and must stay silent.
+        $texted = isset($_POST['notify']) && $quote['status'] !== $status
+            ? Notify::quoteStatus(array_merge($quote, ['status' => $status]))
+            : 0;
+
+        Session::flash('success', $texted > 0
+            ? 'Quote updated and the customer is being texted.'
+            : 'Quote updated.');
         $this->redirect('/admin/quotes/' . $quoteId);
     }
 

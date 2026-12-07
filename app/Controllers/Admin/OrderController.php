@@ -3,6 +3,7 @@ namespace App\Controllers\Admin;
 
 use App\Core\Controller;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\Session;
 use App\Models\Order;
 use App\Models\Payment;
@@ -72,7 +73,13 @@ class OrderController extends Controller
 
         if (isset($_POST['notify']) && $order['status'] !== $status) {
             $this->notifyStatusChange($order, $status);
-            Session::flash('success', 'Order updated and the customer has been emailed.');
+
+            // $order still holds the status as it was before the update.
+            $texted = Notify::orderStatus(array_merge($order, ['status' => $status]));
+
+            Session::flash('success', $texted > 0
+                ? 'Order updated. The customer has been emailed and a text is on its way.'
+                : 'Order updated and the customer has been emailed.');
         } else {
             Session::flash('success', 'Order updated.');
         }
@@ -111,7 +118,13 @@ class OrderController extends Controller
             trim((string) ($_POST['note'] ?? '')) ?: null
         );
 
-        Session::flash('success', 'Payment of ' . money($amount) . ' recorded.');
+        // recordManual() updates the order's paid total, so the balance in
+        // the customer's text is read back rather than worked out here.
+        $texted = Notify::paymentReceived($model->find($orderId) ?? $order, (float) $amount);
+
+        Session::flash('success', $texted > 0
+            ? 'Payment of ' . money($amount) . ' recorded and the customer is being texted.'
+            : 'Payment of ' . money($amount) . ' recorded.');
         $this->redirect('/admin/orders/' . $orderId);
     }
 

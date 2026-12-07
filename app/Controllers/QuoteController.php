@@ -3,6 +3,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\QuoteList;
 use App\Core\Session;
 use App\Core\Validator;
@@ -183,6 +184,16 @@ class QuoteController extends Controller
         ], $items);
 
         $this->notifyStaff($result['reference'], $validator, $items);
+
+        // Texts the office and acknowledges to the customer. Queued, not
+        // sent: the customer is on their way to the confirmation page and
+        // must not wait on a gateway to get there.
+        Notify::quoteRequested([
+            'reference'     => $result['reference'],
+            'customer_name' => $validator->value('name'),
+            'phone'         => $validator->value('phone'),
+            'location'      => $validator->value('location'),
+        ], count($items));
 
         QuoteList::clear();
         Session::clearOld();

@@ -6,6 +6,7 @@ use App\Models\Message;
 use App\Models\Order;
 use App\Models\Quote;
 use App\Models\RepairRequest;
+use App\Models\SmsMessage;
 
 $user        = Auth::user();
 $flashes     = Session::flashes();
@@ -15,6 +16,10 @@ $newBookings = (new Booking())->countByStatus()['new'] ?? 0;
 $openRepairs = (new RepairRequest())->openCount();
 $orderCounts = (new Order())->countByStatus();
 $openOrders  = ($orderCounts['pending'] ?? 0) + ($orderCounts['confirmed'] ?? 0) + ($orderCounts['processing'] ?? 0);
+
+// Queued messages clear on their own within the minute, so the badge counts
+// only the ones that have given up and need somebody to look at them.
+$failedSms   = Auth::isAdmin() ? (new SmsMessage())->count("`status` = 'failed'") : 0;
 
 $initials = '';
 foreach (preg_split('/\s+/', (string) ($user['name'] ?? 'TR')) as $part) {
@@ -41,6 +46,7 @@ $ico = [
     'quotes'   => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 3h9l4 4v14H6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 3v4h4M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'msgs'     => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 6.5l8.5 6 8.5-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'pages'    => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    'sms'      => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 5H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3v3.2L11 16h9a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     'settings' => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 2.6 14H2.4a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 2.6V2.4a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.6 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z" stroke="currentColor" stroke-width="1.3"/></svg>',
     'users'    => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="9" cy="8" r="3.4" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.6M18 14.4a6.5 6.5 0 0 1 3.5 5.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
     'site'     => '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" stroke="currentColor" stroke-width="1.5"/></svg>',
@@ -110,6 +116,7 @@ $ico = [
       <?php if (Auth::isAdmin()): ?>
         <div class="a-side__group">
           <p class="a-side__label">Configuration</p>
+          <?php $navLink('/admin/sms', 'Text messages', $ico['sms'], $failedSms); ?>
           <?php $navLink('/admin/settings', 'Site settings', $ico['settings']); ?>
           <?php $navLink('/admin/users', 'Staff accounts', $ico['users']); ?>
         </div>

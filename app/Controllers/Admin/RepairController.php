@@ -3,6 +3,7 @@ namespace App\Controllers\Admin;
 
 use App\Core\Controller;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\Session;
 use App\Core\Uploader;
 use App\Core\Validator;
@@ -84,7 +85,19 @@ class RepairController extends Controller
 
         if (isset($_POST['notify']) && $repair['status'] !== $status) {
             $this->notifyStatusChange($repair, $status, $quoted, $readyDate);
-            Session::flash('success', 'Repair updated and the customer has been emailed.');
+
+            $texted = Notify::repairStatus([
+                'reference'       => $repair['reference'],
+                'name'            => $repair['name'],
+                'phone'           => $repair['phone'],
+                'item_type'       => $repair['item_type'],
+                'estimated_ready' => $readyDate,
+                'status'          => $status,
+            ]);
+
+            Session::flash('success', $texted > 0
+                ? 'Repair updated. The customer has been emailed and a text is on its way.'
+                : 'Repair updated and the customer has been emailed.');
         } else {
             Session::flash('success', 'Repair updated.');
         }

@@ -5,6 +5,7 @@ use App\Core\Controller;
 use App\Core\CustomerAuth;
 use App\Core\Mailer;
 use App\Core\Mpesa;
+use App\Core\Notify;
 use App\Core\QuoteList;
 use App\Core\Session;
 use App\Core\Validator;
@@ -360,6 +361,8 @@ class CheckoutController extends Controller
                 $order['email']
             );
         }
+
+        Notify::orderPlaced($order);
     }
 
     /** Receipt email, sent when a payment actually clears. */
@@ -401,5 +404,12 @@ class CheckoutController extends Controller
                     . ($payment['mpesa_receipt'] ? '<br>Receipt: ' . e($payment['mpesa_receipt']) : '') . '</p>'
             );
         }
+
+        // Read the order back: recalculatePayment() has since updated what it
+        // holds as paid, and the customer's text quotes the balance.
+        Notify::paymentReceived(
+            (new Order())->find((int) $payment['order_id']) ?? $order,
+            (float) $payment['amount']
+        );
     }
 }

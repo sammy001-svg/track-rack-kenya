@@ -3,6 +3,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\Schema;
 use App\Core\Seo;
 use App\Core\Session;
@@ -77,6 +78,13 @@ class ContactController extends Controller
                 $validator->value('email')
             );
         }
+
+        Notify::contactReceived([
+            'name'    => $validator->value('name'),
+            'email'   => $validator->value('email'),
+            'phone'   => $validator->value('phone'),
+            'subject' => $validator->value('subject') ?: 'Website enquiry',
+        ]);
 
         Session::clearOld();
         Session::flash('success', 'Thank you. Your message has reached us and we will reply shortly.');

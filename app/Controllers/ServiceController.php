@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Core\Controller;
 use App\Core\CustomerAuth;
 use App\Core\Mailer;
+use App\Core\Notify;
 use App\Core\Schema;
 use App\Core\Seo;
 use App\Core\Session;
@@ -143,6 +144,15 @@ class ServiceController extends Controller
 
         $this->notifyBooking($result['reference'], $validator, $preferredDate, $slot);
 
+        Notify::bookingRequested([
+            'reference'      => $result['reference'],
+            'name'           => $validator->value('name'),
+            'phone'          => $validator->value('phone'),
+            'location'       => $validator->value('location'),
+            'at_yard'        => 1,
+            'preferred_date' => $preferredDate,
+        ]);
+
         Session::clearOld();
         Session::set('_last_booking', $result['reference']);
         $this->redirect('/services/booked/' . $result['reference']);
@@ -245,6 +255,14 @@ class ServiceController extends Controller
         $photoCount = $this->savePhotos($model, $result['id']);
 
         $this->notifyRepair($result['reference'], $validator, $photoCount);
+
+        Notify::repairRequested([
+            'reference' => $result['reference'],
+            'name'      => $validator->value('name'),
+            'phone'     => $validator->value('phone'),
+            'item_type' => $validator->value('item_type'),
+            'urgency'   => $validator->value('urgency') ?: 'standard',
+        ]);
 
         Session::clearOld();
         $this->redirect('/services/repair-sent/' . $result['reference']);

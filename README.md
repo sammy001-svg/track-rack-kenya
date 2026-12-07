@@ -271,6 +271,65 @@ written to the database *before* mail is attempted, and failures are logged to
 
 ---
 
+## Text messages
+
+SMS notifications go out through **Shanfix SMS**, over its `/api/v1` endpoints. They sit
+alongside email rather than replacing it: the office is alerted the moment an enquiry
+arrives, and the customer is kept informed as it moves.
+
+Configure it in **Settings → sms**. Nothing is queued or sent until `sms_enabled` is `1`
+and the Shanfix address, client ID and API key are filled in, so an installation without
+credentials behaves exactly as it did before.
+
+| Setting | What it is |
+| --- | --- |
+| `sms_base_url` | The Shanfix installation, e.g. `https://sms.example.com`. A trailing `/api/v1` is tolerated. |
+| `sms_client_id` / `sms_api_key` | From the API section of your Shanfix account |
+| `sms_sender_id` | An approved sender ID. Left blank, Shanfix uses the account's first approved one |
+| `sms_notify_numbers` | Extra numbers to alert, one per line. **The shop telephone number is always included** — this is for additions |
+| `sms_notify_*` | A switch per event: quotes, messages, repairs, bookings, orders, and one for everything customer-facing |
+
+### Nothing is sent during a visitor's request
+
+Messages are written to `sms_messages` inside the request that caused them and sent later
+by cron. A gateway that is slow, unreachable or out of credit therefore cannot delay a
+form submission or lose an enquiry — the same guarantee email has.
+
+Add one cron job on the server:
+
+```
+* * * * * /usr/local/bin/php /home/USER/public_html/bin/sms-worker.php --quiet
+```
+
+`--quiet` keeps it silent unless something happened, so cron only emails you about real
+events. The worker is safe to run as often as you like: a named database lock means only
+one copy sends at a time, and a batch is held well inside Shanfix's 60-a-minute limit so a
+backlog drains over several runs rather than being refused.
+
+```
+php bin/sms-worker.php --status        # queue depth, credit remaining, spend today
+php bin/sms-worker.php --test=07XX…    # send one message now and report what happened
+php bin/check-sms.php                  # the whole layer, without sending anything
+```
+
+### Retries
+
+A failure that could succeed later — a rate limit, a timeout, a gateway having a bad
+moment — is retried after 2, 10, 30 and 120 minutes, then given up on. A failure that never
+could succeed, such as a number Shanfix refuses or a rejected credential, stops at the first
+attempt rather than retrying for hours.
+
+**Admin → Text messages** shows every message sent or waiting, what each cost, the credit
+left on the account, and a one-click resend for anything that failed. The sidebar badge
+counts failures only, since queued messages clear on their own within the minute.
+
+Copy is written as plain ASCII and kept inside one 160-character segment. Customers' own
+words reach these templates, so accented letters and the curly quotes a word processor
+inserts are transliterated on the way in — one such character would otherwise drop the
+whole message to 70 characters a segment and double its cost.
+
+---
+
 ## Design
 
 A high-end editorial system rather than a generic shop theme.
