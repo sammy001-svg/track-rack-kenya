@@ -44,7 +44,14 @@
   /* Rhythm */
   --gutter:   clamp(1.25rem, 4vw, 3.5rem);
   --measure:  74rem;
-  --measure-narrow: 44rem;
+  /* Articles, static pages and the confirmation screens. Widened from 44rem,
+     which was a classic reading measure but left a lot of empty page either
+     side on a laptop. It stays a fixed length rather than a percentage of the
+     viewport: `max-width: 72%` gives the same result on a laptop but squeezes
+     a phone's article into two-thirds of the screen, since nothing is there to
+     stop it below the breakpoint. Above 64rem the window grows, the column
+     does not; below it, the column is simply the window. */
+  --measure-narrow: 64rem;
   --section:  clamp(4.5rem, 10vw, 9rem);
 
   /* Motion */
