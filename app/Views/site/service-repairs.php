@@ -29,9 +29,7 @@ $pre = static function (string $field, string $fallback = '') use ($customer) {
 
       <form method="post" action="<?= e(url('/services/repairs')) ?>" enctype="multipart/form-data" novalidate>
         <?= csrf_field() ?>
-        <div class="honeypot" aria-hidden="true">
-          <label>Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-        </div>
+        <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
         <fieldset class="fieldset" style="border:0;padding:0;margin:0">
           <legend class="fieldset-title"><i>01</i> What needs repairing</legend>

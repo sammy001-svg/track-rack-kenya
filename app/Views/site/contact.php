@@ -103,9 +103,7 @@ $mapEmbed = setting('map_embed');
           <form method="post" action="<?= e(url('/contact')) ?>" novalidate style="margin-top:1.75rem">
             <?= csrf_field() ?>
 
-            <div class="honeypot" aria-hidden="true">
-              <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-            </div>
+            <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
             <div class="form-grid">
               <label class="field <?= $err('name') ? 'has-error' : '' ?>">

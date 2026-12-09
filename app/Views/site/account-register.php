@@ -14,9 +14,7 @@ $err = static fn (string $f): string => $errors[$f] ?? '';
 
     <form method="post" action="<?= e(url('/account/register')) ?>" novalidate style="margin-top:2rem">
       <?= csrf_field() ?>
-      <div class="honeypot" aria-hidden="true">
-        <label>Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-      </div>
+      <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
       <div class="form-grid form-grid--2">
         <label class="field <?= $err('name') ? 'has-error' : '' ?>">

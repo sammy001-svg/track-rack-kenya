@@ -106,7 +106,7 @@ class AccountController extends Controller
         $model     = new Customer();
         $validator = new Validator($_POST);
 
-        $validator->honeypot('website')
+        $validator->honeypot()
             ->require('name', 'Your name')->max('name', 150, 'Your name')
             ->require('email', 'Email address')->email('email')->max('email', 190, 'Email address')
             ->require('phone', 'Phone number')->phone('phone')->max('phone', 60, 'Phone number')
@@ -121,7 +121,8 @@ class AccountController extends Controller
         if ($validator->fails()) {
             Session::flashErrors($validator->errors());
             Session::flashInput($_POST);
-            Session::flash('error', 'Please correct the highlighted fields.');
+            Session::flash('error', $validator->formError()
+                ?? 'Please correct the highlighted fields and try again.');
             $this->redirect('/account/register');
         }
 
@@ -440,7 +441,8 @@ class AccountController extends Controller
         if ($validator->fails()) {
             Session::flashErrors($validator->errors());
             Session::flashInput($_POST);
-            Session::flash('error', 'Please correct the highlighted fields.');
+            Session::flash('error', $validator->formError()
+                ?? 'Please correct the highlighted fields and try again.');
             $this->redirect('/account/horses');
         }
 

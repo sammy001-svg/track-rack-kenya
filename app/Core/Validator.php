@@ -11,6 +11,14 @@ namespace App\Core;
  */
 class Validator
 {
+    /**
+     * The honeypot input's name, shared by the views so the trap and the
+     * check can never drift apart. Nothing about it may resemble a field
+     * a browser knows how to fill: no "website", "url", "address",
+     * "company", "email" or "code".
+     */
+    public const HONEYPOT = 'tr_leave_blank';
+
     private array $data;
     private array $errors = [];
 
@@ -106,13 +114,90 @@ class Validator
         return $this;
     }
 
-    /** Reject submissions where a hidden honeypot field was filled in. */
-    public function honeypot(string $field = 'website'): self
+    /**
+     * Reject submissions where the hidden honeypot field was filled in.
+     *
+     * The field must be named something a browser cannot classify. This was
+     * once called `website`, which Chrome's autofill and every password
+     * manager recognise as a URL field and fill from the saved profile —
+     * so real customers were silently rejected on a field they could not
+     * see, could not clear, and were never told about. The default name is
+     * now deliberately meaningless to autofill; see the `honeypot` partial.
+     *
+     * Rejections are logged, because a trap that catches customers is
+     * otherwise completely silent: the enquiry simply never arrives, and
+     * nobody on either side knows it was thrown away.
+     */
+    public function honeypot(string $field = self::HONEYPOT): self
     {
-        if (!$this->isBlank($field)) {
-            $this->addError('_spam', 'Your submission was flagged as automated.');
+        if ($this->isBlank($field)) {
+            return $this;
         }
+
+        self::logTrap($field, (string) $this->value($field), $this->data);
+
+        $this->addError(
+            '_spam',
+            'That looked like an automated submission, so it was not sent. Please reload '
+            . 'the page and try again, or call the shop and we will take the details down '
+            . 'for you.'
+        );
+
         return $this;
+    }
+
+    /**
+     * Record a honeypot rejection, so a trap that starts catching people is
+     * visible rather than inferred from enquiries that stopped arriving.
+     *
+     * The contact details are written down deliberately: if this turns out
+     * to be a customer rather than a bot, the office can still call them
+     * back instead of having lost them for good.
+     */
+    private static function logTrap(string $field, string $caught, array $data): void
+    {
+        $file = dirname(__DIR__, 2) . '/storage/logs/spam.log';
+        $dir  = dirname($file);
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+
+        $who = [];
+        foreach (['name', 'email', 'phone'] as $key) {
+            $value = trim((string) ($data[$key] ?? ''));
+            if ($value !== '') {
+                $who[] = $key . '=' . mb_substr($value, 0, 80);
+            }
+        }
+
+        @file_put_contents(
+            $file,
+            '[' . date('Y-m-d H:i:s') . '] '
+            . ($_SERVER['REQUEST_URI'] ?? '?') . ' '
+            . $field . '="' . mb_substr($caught, 0, 120) . '" '
+            . ($who === [] ? 'no contact details' : implode(' ', $who))
+            . PHP_EOL,
+            FILE_APPEND
+        );
+    }
+
+    /**
+     * The first error that belongs to no input on the form.
+     *
+     * Keys beginning with an underscore are form-level: `_spam` has no box
+     * on screen to highlight. Telling somebody to correct the highlighted
+     * fields when nothing is highlighted leaves them resubmitting the same
+     * form for ever, so controllers show this message instead.
+     */
+    public function formError(): ?string
+    {
+        foreach ($this->errors as $field => $message) {
+            if (str_starts_with((string) $field, '_')) {
+                return $message;
+            }
+        }
+        return null;
     }
 
     public function addManualError(string $field, string $message): self

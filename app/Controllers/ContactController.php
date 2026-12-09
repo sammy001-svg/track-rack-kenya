@@ -43,7 +43,7 @@ class ContactController extends Controller
     public function submit(): void
     {
         $validator = new Validator($_POST);
-        $validator->honeypot('website')
+        $validator->honeypot()
             ->require('name', 'Your name')->max('name', 150, 'Your name')
             ->require('email', 'Email address')->email('email')->max('email', 190, 'Email address')
             ->phone('phone')->max('phone', 60, 'Phone number')
@@ -53,7 +53,8 @@ class ContactController extends Controller
         if ($validator->fails()) {
             Session::flashErrors($validator->errors());
             Session::flashInput($_POST);
-            Session::flash('error', 'Please correct the highlighted fields and try again.');
+            Session::flash('error', $validator->formError()
+                ?? 'Please correct the highlighted fields and try again.');
             $this->redirect('/contact');
         }
 

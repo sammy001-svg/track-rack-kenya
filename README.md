@@ -539,6 +539,20 @@ verify on the page is the thing that actually risks a penalty.
   proxy revalidates rather than serving a copy taken before an article existed. Static
   assets are untouched — Apache serves those from disk with the long expiry in
   `public/.htaccess`
+- **The spam trap must never catch a customer.** All six public forms hide one input that
+  a human never fills; anything that arrives in it is refused. Its name comes from
+  `Validator::HONEYPOT` and must be something a browser cannot classify — it was once
+  `website`, which Chrome's autofill and every password manager fill from the saved
+  profile, so customers were refused on a field they could not see and never told why.
+  It is hidden with `display:none`, not parked off-screen: a field at `left:-9999px` is
+  still laid out and still gets filled. Rejections are written to `storage/logs/spam.log`
+  with the contact details, so somebody caught wrongly can still be called back.
+  `php bin/check-forms.php` is the regression test
+- **No validation error can be invisible.** An error key beginning with an underscore
+  belongs to no input on the form, so there is nothing to highlight. Controllers show it
+  through `Validator::formError()` instead of the generic "correct the highlighted
+  fields" line — that line with nothing highlighted is a dead end, and the customer
+  resubmits the same form until they give up
 
 ---
 

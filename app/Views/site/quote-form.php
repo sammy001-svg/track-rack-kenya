@@ -30,11 +30,7 @@ foreach ($items as $row) {
       <form method="post" action="<?= e(url('/request-a-quote')) ?>" novalidate>
         <?= csrf_field() ?>
 
-        <div class="honeypot" aria-hidden="true">
-          <label>Leave this field empty
-            <input type="text" name="website" tabindex="-1" autocomplete="off">
-          </label>
-        </div>
+        <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
         <?php if ($err('items') !== ''): ?>
           <p class="field__error" style="margin-bottom:1.5rem"><?= e($err('items')) ?></p>

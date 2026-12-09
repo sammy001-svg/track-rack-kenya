@@ -39,9 +39,7 @@ $freeOver = (float) setting('free_delivery_over', '0');
             data-nairobi="<?= e(setting('delivery_nairobi', '0')) ?>"
             data-courier="<?= e(setting('delivery_courier', '0')) ?>">
         <?= csrf_field() ?>
-        <div class="honeypot" aria-hidden="true">
-          <label>Leave empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-        </div>
+        <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
         <?php if ($customer === null): ?>
           <div class="checkout-signin">

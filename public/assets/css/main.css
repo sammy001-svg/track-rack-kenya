@@ -2181,11 +2181,13 @@ body.header-hidden .filters { top: 0; }
 
 .field__hint { display: block; margin-top: .45rem; font-size: .78rem; color: var(--text-faint); }
 
+/* The spam trap. `display:none`, not the usual off-screen parking: a field
+   at left:-9999px is still laid out, and browsers happily autofill it. See
+   Views/partials/honeypot.php — this hid a field named `website`, which is
+   exactly what autofill reaches for, and it was turning real customers away
+   on a field they could not see. */
 .honeypot {
-  position: absolute !important;
-  left: -9999px;
-  width: 1px; height: 1px;
-  overflow: hidden;
+  display: none !important;
 }
 
 /* Checkbox / radio */
