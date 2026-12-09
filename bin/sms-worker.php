@@ -29,10 +29,13 @@ if (PHP_SAPI !== 'cli') {
 require dirname(__DIR__) . '/app/bootstrap.php';
 
 use App\Core\Sms;
+use App\Core\SmsRunner;
 use App\Models\SmsMessage;
 
-const SMS_LOCK  = 'tackrack_sms_worker';
-const SMS_BATCH = 40;
+// The drain itself lives in App\Core\SmsRunner, shared with the Send now
+// button on the admin screen. Both go through the same named lock there, so
+// cron and a click cannot send the same message twice.
+const SMS_BATCH = SmsRunner::BATCH;
 
 $args     = array_slice($argv, 1);
 $quiet    = in_array('--quiet', $args, true);
@@ -140,83 +143,47 @@ if (!Sms::enabled()) {
     exit(0);
 }
 
-$pdo = App\Core\Database::instance()->pdo();
+$result = SmsRunner::drain(SMS_BATCH, static function (string $outcome, array $message, ?string $error): void {
+    $line = [
+        'sent'   => '  sent     #',
+        'retry'  => '  retry    #',
+        'failed' => '  FAILED   #',
+    ][$outcome] ?? '  ?        #';
 
-// 0 means do not wait: if another run is still going, this one simply stands
-// down rather than queueing up behind it and sending everything twice.
-if ((int) $pdo->query("SELECT GET_LOCK('" . SMS_LOCK . "', 0)")->fetchColumn() !== 1) {
+    say($line . $message['id'] . '  ' . $message['recipient'] . '  '
+        . ($outcome === 'sent' ? $message['event'] : (string) $error));
+});
+
+if (!$result['ran']) {
     say('  Another worker is already running; stood down.');
     flushOut($quiet, false);
     exit(0);
 }
 
-$sent = $failed = $retrying = 0;
+if ($result['freed'] > 0) {
+    say('  Freed ' . $result['freed'] . ' message(s) left locked by a run that did not finish.');
+}
 
-try {
-    $freed = $queue->releaseStale();
-
-    if ($freed > 0) {
-        say('  Freed ' . $freed . ' message(s) left locked by a run that did not finish.');
-    }
-
-    $due = $queue->due(SMS_BATCH);
-
-    if ($due === []) {
-        say('  Nothing due.');
-    }
-
-    $gateway = new Sms();
-
-    foreach ($due as $message) {
-        $id       = (int) $message['id'];
-        $attempts = (int) $message['attempts'] + 1;
-
-        // Claimed before the attempt, so a message that kills the process is
-        // visible as in-flight rather than silently retried forever.
-        $queue->claim($id);
-
-        $result = $gateway->send((string) $message['recipient'], (string) $message['body']);
-
-        if ($result['ok']) {
-            $queue->markSent($id, $result);
-            $sent++;
-            say('  sent     #' . $id . '  ' . $message['recipient'] . '  ' . $message['event']);
-            continue;
-        }
-
-        $again = $queue->markFailed($id, (string) $result['error'], (bool) $result['retryable'], $attempts);
-
-        if ($again) {
-            $retrying++;
-            say('  retry    #' . $id . '  ' . $message['recipient'] . '  ' . $result['error']);
-        } else {
-            $failed++;
-            say('  FAILED   #' . $id . '  ' . $message['recipient'] . '  ' . $result['error']);
-        }
-    }
-
-    if ($sent + $failed + $retrying > 0) {
-        say();
-        say('  ' . $sent . ' sent, ' . $retrying . ' to retry, ' . $failed . ' given up on.');
-    }
-
-    // Housekeeping, cheap enough to attempt on a run that had work to do.
-    if ($sent > 0) {
-        $pruned = $queue->prune();
-
-        if ($pruned > 0) {
-            say('  Removed ' . $pruned . ' delivered message(s) older than 180 days.');
-        }
-    }
-} catch (Throwable $e) {
-    Sms::log('Worker error: ' . $e->getMessage());
-    say('  ERROR  ' . $e->getMessage());
-    $pdo->query("SELECT RELEASE_LOCK('" . SMS_LOCK . "')");
+if ($result['error'] !== null) {
+    say('  ERROR  ' . $result['error']);
     flushOut(false, true);
     exit(1);
 }
 
-$pdo->query("SELECT RELEASE_LOCK('" . SMS_LOCK . "')");
+$sent     = $result['sent'];
+$failed   = $result['failed'];
+$retrying = $result['retrying'];
+
+if ($sent + $failed + $retrying === 0) {
+    say('  Nothing due.');
+} else {
+    say();
+    say('  ' . $sent . ' sent, ' . $retrying . ' to retry, ' . $failed . ' given up on.');
+}
+
+if ($result['pruned'] > 0) {
+    say('  Removed ' . $result['pruned'] . ' delivered message(s) older than 180 days.');
+}
 
 flushOut($quiet, $sent + $failed + $retrying > 0);
 exit(0);

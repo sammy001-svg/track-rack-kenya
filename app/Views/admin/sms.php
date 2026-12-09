@@ -87,6 +87,16 @@ $readable = static function (string $number): string {
         <div>
           <span class="a-label">Waiting</span>
           <strong><?= (int) $due ?></strong>
+          <?php /* Beside the figure it refers to, and only when there is
+                   something to send. Cron normally does this; the button is
+                   for sites where it is not running yet, and for the minute
+                   after fixing something, when nobody wants to wait. */ ?>
+          <?php if ($due > 0 && $ready): ?>
+            <form method="post" action="<?= e(url('/admin/sms/send-queued')) ?>" style="margin-top:.4rem">
+              <?= csrf_field() ?>
+              <button class="a-btn a-btn--sm" type="submit">Send now</button>
+            </form>
+          <?php endif; ?>
         </div>
         <div>
           <span class="a-label">Spent today</span>

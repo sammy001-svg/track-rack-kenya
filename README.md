@@ -356,6 +356,23 @@ php bin/sms-worker.php --test=07XX…    # send one message now and report what 
 php bin/check-sms.php                  # the whole layer, without sending anything
 ```
 
+### Send now, without waiting for cron
+
+When anything is waiting, a **Send now** button appears beside the *Waiting* figure on
+**Admin → Text messages**. It drains the queue there and then — for a site where the cron
+job has not been added yet, or for the minute after fixing something, when nobody wants
+to sit and watch a number.
+
+It is the same code cron runs. `App\Core\SmsRunner` holds the drain, and both the button
+and `bin/sms-worker.php` call it, so there is one implementation of "claim it, send it,
+record what happened, decide whether to retry" rather than two that drift.
+
+Both take the same named database lock, with a timeout of zero. Press the button during a
+cron run and it stands down with *"The cron job is sending them right now"* rather than
+sending everything twice — waiting would only mean sending twice a moment later. The
+button's batch is smaller than cron's and time-boxed to 20 seconds, because somebody is
+watching a page load; whatever is left goes on the next pass.
+
 ### Retries
 
 A failure that could succeed later — a rate limit, a timeout, a gateway having a bad

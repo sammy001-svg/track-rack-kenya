@@ -30,6 +30,7 @@ use App\Controllers\Admin\SmsController;
 use App\Core\Database;
 use App\Core\Notify;
 use App\Core\Sms;
+use App\Core\SmsRunner;
 use App\Models\Setting;
 use App\Models\SmsMessage;
 
@@ -509,6 +510,76 @@ foreach ([
     $got = Sms::baseUrl();
     check((string) $input, $got === $expected, "gave {$got}");
 }
+
+// ---------------------------------------------------------------------
+heading('Cron and the Send now button cannot both send the same message');
+
+$root = dirname(__DIR__);
+// ---------------------------------------------------------------------
+
+// The admin screen can drain the queue on demand, which matters on a site
+// where cron is not running yet. The danger is obvious: press it during a
+// cron run and every waiting message goes out twice. Both paths go through
+// one named lock, and the second one to arrive stands down rather than
+// waiting -- waiting would only mean sending twice a moment later.
+
+check(
+    'the worker and the button share one lock',
+    SmsRunner::LOCK === 'tackrack_sms_worker',
+    'the lock name moved; cron and the button no longer exclude each other'
+);
+check(
+    'the worker takes its batch size from the runner',
+    str_contains((string) @file_get_contents($root . '/bin/sms-worker.php'), 'SmsRunner::BATCH'),
+    'the worker has its own copy of the drain again'
+);
+
+// Hold the lock on a second connection -- GET_LOCK is per connection, and
+// the same connection may take the same lock twice without complaint.
+$dbConfig = config('db');
+$holder   = new PDO(
+    sprintf(
+        'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+        $dbConfig['host'] ?? '127.0.0.1',
+        (int) ($dbConfig['port'] ?? 3306) ?: 3306,
+        $dbConfig['database'] ?? '',
+        $dbConfig['charset'] ?? 'utf8mb4'
+    ),
+    $dbConfig['username'] ?? '',
+    $dbConfig['password'] ?? ''
+);
+
+$held = (int) $holder->query("SELECT GET_LOCK('" . SmsRunner::LOCK . "', 0)")->fetchColumn();
+check('a second connection can hold the lock', $held === 1, 'could not set the test up');
+
+$queue->queue([
+    'recipient' => '0722763279',
+    'body'      => 'Tack Rack: lock test.',
+    'event'     => 'check.lock',
+    'audience'  => 'company',
+]);
+
+$blocked = SmsRunner::drain(10);
+check(
+    'a run while the lock is held stands down',
+    $blocked['ran'] === false,
+    'it went ahead anyway, so a message can be sent twice'
+);
+check(
+    'and sends nothing',
+    $blocked['sent'] === 0,
+    $blocked['sent'] . ' message(s) went out behind another run'
+);
+
+$holder->query("SELECT RELEASE_LOCK('" . SmsRunner::LOCK . "')");
+$holder = null;
+
+$free = SmsRunner::drain(10);
+check(
+    'and runs once the lock is free',
+    $free['ran'] === true,
+    'the lock was not released, so nothing will ever drain again'
+);
 
 // ---------------------------------------------------------------------
 heading('An enquiry nobody was told about leaves a trace');

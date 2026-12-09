@@ -5,6 +5,7 @@ use App\Core\Controller;
 use App\Core\Notify;
 use App\Core\Session;
 use App\Core\Sms;
+use App\Core\SmsRunner;
 use App\Models\Setting;
 use App\Models\SmsMessage;
 use Throwable;
@@ -23,6 +24,15 @@ use Throwable;
  */
 class SmsController extends Controller
 {
+    /**
+     * How much "Send now" attempts in one press. Smaller than the cron
+     * batch, and time-boxed, because somebody is sitting watching a page
+     * load: a gateway having a slow minute must not turn into a request
+     * that hangs until PHP gives up. What is left waits for the next pass.
+     */
+    private const SEND_NOW_BATCH   = 25;
+    private const SEND_NOW_SECONDS = 20;
+
     /** What the setup form may write, and how each value is cleaned. */
     private const FIELDS = [
         'sms_base_url'         => 'text',
@@ -292,6 +302,70 @@ class SmsController extends Controller
         }
 
         Session::set('_sms_report', $report);
+        $this->redirect('/admin/sms');
+    }
+
+    /**
+     * Send everything that is waiting, now, without waiting for cron.
+     *
+     * Cron is still how this normally runs. This is for the times it is not
+     * running yet, or is not running at all: a newly installed site, a
+     * server where the job has not been added, or the minute after fixing
+     * something, when nobody wants to sit and watch the queue.
+     *
+     * It goes through the same lock as the worker, so pressing this during
+     * a cron run does nothing rather than sending everything twice. The
+     * batch is time-boxed because a web request cannot sit through forty
+     * gateway timeouts; whatever is left waits for the next pass.
+     */
+    public function sendQueued(): void
+    {
+        if (!Sms::enabled()) {
+            Session::flash('error',
+                'Text messages are switched off or not set up, so there is nothing to send with. '
+                . 'Press "Check everything" to see what is missing.');
+            $this->redirect('/admin/sms');
+        }
+
+        $queue = new SmsMessage();
+
+        if ($queue->countDue() === 0) {
+            Session::flash('error', 'Nothing is waiting to go out.');
+            $this->redirect('/admin/sms');
+        }
+
+        $result = SmsRunner::drain(self::SEND_NOW_BATCH, null, self::SEND_NOW_SECONDS);
+
+        if (!$result['ran']) {
+            Session::flash('error',
+                'The cron job is sending them right now. Give it a moment, then reload this page.');
+            $this->redirect('/admin/sms');
+        }
+
+        if ($result['error'] !== null) {
+            Session::flash('error', 'Stopped partway: ' . $result['error']
+                . ' Anything already sent is recorded below.');
+            $this->redirect('/admin/sms');
+        }
+
+        $parts = [];
+        $result['sent'] > 0     && $parts[] = $result['sent'] . ' sent';
+        $result['retrying'] > 0 && $parts[] = $result['retrying'] . ' will be tried again';
+        $result['failed'] > 0   && $parts[] = $result['failed'] . ' failed';
+
+        $still = $queue->countDue();
+
+        if ($still > 0) {
+            $parts[] = $still . ' still waiting — press it again, or let cron take them';
+        }
+
+        Session::flash(
+            $result['sent'] > 0 || $parts === [] ? 'success' : 'error',
+            $parts === []
+                ? 'Nothing went out. The messages are still queued.'
+                : ucfirst(implode(', ', $parts)) . '.'
+        );
+
         $this->redirect('/admin/sms');
     }
 
