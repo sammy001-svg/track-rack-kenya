@@ -12,6 +12,7 @@
  * @var bool    $configured address, client ID and key are all present
  * @var bool    $ready      configured, and sending is switched on
  * @var ?array  $skipped    notifications missed while this was off, or null
+ * @var ?array  $report     result of "Check everything", shown once
  */
 
 use App\Core\Sms;
@@ -233,15 +234,56 @@ $readable = static function (string $number): string {
         </button>
       </form>
 
-      <p class="a-hint" style="margin:0">
-        <strong>3. The queue.</strong> Credentials can be perfect and messages still never
-        arrive, if nothing is draining the queue. After a real enquiry, the
-        <em>Waiting</em> figure above should fall to zero within a minute. If it climbs,
-        the cron job is not running.
-      </p>
+      <div class="a-sms-test">
+        <div>
+          <strong>3. Check everything</strong>
+          <p class="a-hint">
+            Walks the whole chain — credentials, connection, credit, sender ID, who is
+            alerted, the cron job — and names whatever is stopping messages. Start here
+            when texts are not arriving and you do not know why. Sends nothing.
+          </p>
+        </div>
+        <form method="post" action="<?= e(url('/admin/sms/check')) ?>">
+          <?= csrf_field() ?>
+          <button class="a-btn a-btn--sm" type="submit">Check everything</button>
+        </form>
+      </div>
     </div>
   </section>
 </div>
+
+<?php /* ---------------------------------------------------------------
+        The result of "Check everything". Shown once, then cleared.
+   --------------------------------------------------------------- */ ?>
+<?php if (!empty($report)): ?>
+  <?php
+    $blocking = array_values(array_filter($report, static fn ($r) => $r['state'] === 'fail'));
+    $mark     = ['ok' => '&#10003;', 'fail' => '&#10007;', 'warn' => '!', 'skip' => '&ndash;'];
+  ?>
+  <section class="a-panel" style="margin-bottom:1.1rem">
+    <div class="a-panel__head">
+      <h2><?= $blocking === [] ? 'Everything checks out' : 'Text messages cannot be sent' ?></h2>
+      <p>
+        <?= $blocking === []
+              ? 'Nothing here is stopping messages going out.'
+              : e($blocking[0]['title'] . ' — ' . $blocking[0]['detail']) ?>
+      </p>
+    </div>
+    <div class="a-panel__body">
+      <ul class="a-sms-check">
+        <?php foreach ($report as $row): ?>
+          <li class="a-sms-check__row a-sms-check--<?= e($row['state']) ?>">
+            <span class="a-sms-check__mark"><?= $mark[$row['state']] ?? '' ?></span>
+            <span>
+              <strong><?= e($row['title']) ?></strong>
+              <span class="a-hint"><?= e($row['detail']) ?></span>
+            </span>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </div>
+  </section>
+<?php endif; ?>
 
 <?php /* ---------------------------------------------------------------
         Who hears about what

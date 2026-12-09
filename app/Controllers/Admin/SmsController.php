@@ -54,6 +54,7 @@ class SmsController extends Controller
             'configured' => Sms::configured(),
             'ready'      => Sms::enabled(),
             'skipped'    => Sms::skipped(),
+            'report'     => Session::pull('_sms_report'),
         ], 'layouts.admin');
     }
 
@@ -135,6 +136,165 @@ class SmsController extends Controller
      * identical: credentials Shanfix will not accept, and an address that
      * does not answer.
      */
+    /**
+     * Walk the whole chain and report where it breaks.
+     *
+     * "The texts are not arriving" has about ten possible causes, and all
+     * of them look identical from the outside: nothing happens. Credentials
+     * missing, a key typed wrong, no credit, no approved sender ID, nobody
+     * on the alert list, a switch off, cron not running. Hunting them one
+     * at a time by trial and error is what this exists to stop.
+     *
+     * Checks are ordered the way the system actually works, so the first
+     * failure is the one to fix first; everything after it is reported too,
+     * because fixing one problem only to meet the next is its own kind of
+     * misery.
+     */
+    public function runCheck(): void
+    {
+        $sms    = new Sms();
+        $queue  = new SmsMessage();
+        $report = [];
+
+        $add = static function (
+            array &$report,
+            string $state,
+            string $title,
+            string $detail
+        ): void {
+            $report[] = ['state' => $state, 'title' => $title, 'detail' => $detail];
+        };
+
+        // ---- 1. The three credentials -------------------------------
+        $url = trim((string) Setting::get('sms_base_url', ''));
+        $cid = trim((string) Setting::get('sms_client_id', ''));
+        $key = trim((string) Setting::get('sms_api_key', ''));
+
+        $add($report, $url !== '' ? 'ok' : 'fail', 'Shanfix address',
+            $url !== ''
+                ? 'Set to ' . $url . ', and requests go to ' . Sms::baseUrl() . '/api/v1/'
+                : 'Empty. Nothing can be sent without it. It is the web address of your Shanfix installation.');
+
+        $add($report, $cid !== '' ? 'ok' : 'fail', 'API client ID',
+            $cid !== ''
+                ? 'Set. Sent to Shanfix as the X-Client-Id header.'
+                : 'Empty. Copy it from the API section of your Shanfix account.');
+
+        $add($report, $key !== '' ? 'ok' : 'fail', 'API key',
+            $key !== ''
+                ? 'Saved. It is never shown again, so if you are unsure it is right, paste it in once more.'
+                : 'Empty. Copy it from the API section of your Shanfix account.');
+
+        // ---- 2. The master switch -----------------------------------
+        $on = Setting::get('sms_enabled', '0') === '1';
+        $add($report, $on ? 'ok' : 'fail', 'Sending is switched on',
+            $on
+                ? 'Text messages are allowed to go out.'
+                : 'Switched off, so nothing is queued at all. Tick "Send text messages at all".');
+
+        // ---- 3. Does Shanfix answer, and accept us? -----------------
+        if ($url === '' || $cid === '' || $key === '') {
+            $add($report, 'skip', 'Connection to Shanfix',
+                'Not tried: fill in the three fields above first.');
+        } else {
+            $probe = $sms->probe();
+
+            if ($probe['ok']) {
+                $units  = (float) ($probe['raw']['sms_units'] ?? 0);
+                $client = (string) ($probe['raw']['client_name'] ?? '');
+
+                $add($report, 'ok', 'Connection to Shanfix',
+                    'Reached, and the credentials were accepted'
+                    . ($client !== '' ? ' as ' . $client : '') . '.');
+
+                $add($report, $units > 0 ? 'ok' : 'fail', 'Credit on the account',
+                    $units > 0
+                        ? number_format($units, 2) . ' units remaining.'
+                        : 'No units left. Shanfix accepts the credentials but will refuse every '
+                          . 'message until the account is topped up.');
+            } else {
+                $why       = (string) ($probe['error'] ?? 'Unknown error.');
+                $transport = str_contains($why, 'Could not reach');
+
+                $add($report, 'fail', 'Connection to Shanfix', $why . ' ' . ($transport
+                    ? 'That is a network or address problem, not a password one: check the '
+                      . 'Shanfix address is right and reachable from this server.'
+                    : 'Shanfix answered but refused us. The client ID or API key is wrong, '
+                      . 'or the Shanfix account is not active.'));
+
+                $add($report, 'skip', 'Credit on the account',
+                    'Not tried: Shanfix has to accept the credentials first.');
+            }
+        }
+
+        // ---- 4. Sender ID -------------------------------------------
+        $sender = trim((string) Setting::get('sms_sender_id', ''));
+        $add($report, $sender !== '' ? 'ok' : 'warn', 'Sender ID',
+            $sender !== ''
+                ? 'Messages will be sent as "' . $sender . '". It must be approved on the Shanfix account.'
+                : 'Blank, so Shanfix uses the first approved sender ID on the account. If there is '
+                  . 'none, every send is refused with "No approved sender ID on your account".');
+
+        // ---- 5. Who actually gets told ------------------------------
+        $numbers = Notify::companyNumbers();
+        $add($report, $numbers !== [] ? 'ok' : 'fail', 'Numbers alerted when an enquiry arrives',
+            $numbers !== []
+                ? count($numbers) . ' number(s): ' . implode(', ', $numbers)
+                : 'None. The shop telephone number in Site settings is not a mobile, and no extra '
+                  . 'numbers have been added, so there is nobody to alert.');
+
+        $us   = setting('sms_notify_us', '1') === '1';
+        $them = setting('sms_notify_customers', '1') === '1';
+
+        $add($report, $us ? 'ok' : 'warn', 'Alert us when an enquiry arrives',
+            $us ? 'On.' : 'Off, so you are told nothing. This is a setting, not a fault.');
+
+        $add($report, $them ? 'ok' : 'warn', 'Keep customers informed',
+            $them ? 'On.' : 'Off, so customers hear nothing. This is a setting, not a fault.');
+
+        // ---- 6. Is anything draining the queue? ---------------------
+        $due     = $queue->countDue();
+        $overdue = $queue->oldestDueAge();
+
+        if ($due === 0) {
+            $add($report, 'ok', 'The cron job that sends them',
+                'Nothing is waiting. Either everything has gone out, or nothing has been queued yet.');
+        } elseif ($overdue !== null && $overdue > 300) {
+            $add($report, 'fail', 'The cron job that sends them',
+                $due . ' message(s) have been waiting ' . floor($overdue / 60) . ' minutes. '
+                . 'Messages are queued and sent by cron, so without it they sit here for ever. '
+                . 'Add this on the server, to run every minute: php ' . BASE_PATH . '/bin/sms-worker.php --quiet');
+        } else {
+            $add($report, 'ok', 'The cron job that sends them',
+                $due . ' waiting, none for long. They should clear within the minute.');
+        }
+
+        // ---- 7. Anything already gone wrong -------------------------
+        $counts = $queue->counts();
+        $failed = (int) ($counts['failed'] ?? 0);
+
+        if ($failed > 0) {
+            $last = $queue->forAdmin('failed')[0]['last_error'] ?? '';
+            $add($report, 'fail', 'Messages that failed',
+                $failed . ' so far. Most recent reason: ' . ($last !== '' ? $last : 'not recorded')
+                . '. They are listed below and can be resent.');
+        } else {
+            $add($report, 'ok', 'Messages that failed', 'None.');
+        }
+
+        // ---- 8. Enquiries nobody was told about ---------------------
+        $missed = Sms::skipped();
+        if ($missed !== null) {
+            $add($report, 'fail', 'Enquiries that went unannounced',
+                $missed['count'] . ' notification(s) were never sent because text messages were '
+                . 'off or unset. The enquiries themselves are safe in the admin — only the alerts '
+                . 'were lost. This clears as soon as one message gets through.');
+        }
+
+        Session::set('_sms_report', $report);
+        $this->redirect('/admin/sms');
+    }
+
     public function testConnection(): void
     {
         if (!Sms::configured()) {

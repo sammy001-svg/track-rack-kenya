@@ -241,6 +241,7 @@ $router->get('/admin/sms',                  'App\Controllers\Admin\SmsController
 $router->post('/admin/sms/save',            'App\Controllers\Admin\SmsController@save',           $admin);
 $router->post('/admin/sms/forget-key',      'App\Controllers\Admin\SmsController@forgetKey',      $admin);
 $router->post('/admin/sms/test-connection', 'App\Controllers\Admin\SmsController@testConnection', $admin);
+$router->post('/admin/sms/check',           'App\Controllers\Admin\SmsController@runCheck',       $admin);
 $router->post('/admin/sms/test',            'App\Controllers\Admin\SmsController@test',           $admin);
 $router->post('/admin/sms/{id}/resend',     'App\Controllers\Admin\SmsController@resend',         $admin);
 $router->post('/admin/sms/{id}/cancel',     'App\Controllers\Admin\SmsController@cancel',         $admin);

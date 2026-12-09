@@ -179,6 +179,25 @@ class Sms
      *
      * @return array{units:float, currency:string, client:string}|null
      */
+    /**
+     * Ask Shanfix who we are, keeping the reason when it says no.
+     *
+     * balance() answers "how much credit", and null covers every way that
+     * can fail. The setup check needs the difference between "the server
+     * could not be reached", "the credentials were refused" and "the
+     * account is fine", because each has a different fix.
+     *
+     * @return array{ok:bool, id:?string, units:?float, balance:?float, error:?string, retryable:bool, raw:array}
+     */
+    public function probe(): array
+    {
+        if (!self::configured()) {
+            return self::failure('The Shanfix address, client ID or API key is missing.', false);
+        }
+
+        return $this->post('/api/v1/balance.php', []);
+    }
+
     public function balance(): ?array
     {
         if (!self::configured()) {

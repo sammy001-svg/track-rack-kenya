@@ -309,11 +309,29 @@ built to rule out, so the test runs in the same order the system does:
    credit on the account. It sends nothing and costs nothing.
 2. **Send test message** sends one real message to a handset you can look at, bypassing
    the queue. It costs one unit and is logged like any other.
-3. **The queue** is the part the first two cannot prove. After a real enquiry the
-   *Waiting* figure should fall to zero within the minute. If messages sit there, the
-   screen says so in as many words and prints the cron line to add — that is the only
-   failure here that is otherwise silent, because a cron job that never runs produces no
-   error anywhere.
+3. **Check everything** walks the whole chain in the order it actually works and names
+   what is stopping messages. Start here when texts are not arriving and you do not know
+   why. It sends nothing.
+
+Ten separate things have to line up before a text arrives, and from the outside every one
+of them fails identically: nothing happens. *Check everything* tells them apart —
+
+| Checked | What a failure looks like |
+| --- | --- |
+| The three credentials | Each reported separately, so a missing one is not mistaken for a wrong one |
+| Sending switched on | Off means nothing is even queued |
+| Connection to Shanfix | Distinguishes *could not reach that address* from *Shanfix refused these credentials*, quoting its exact words |
+| Credit on the account | Accepted credentials with zero units refuses every message |
+| Sender ID | Blank is fine **only** if the account has an approved one, otherwise every send is refused |
+| Who is alerted | The shop number not being a mobile, with no extras added, means nobody is told |
+| The two switches | Off is reported as a setting, not a fault |
+| The cron job | Messages waiting several minutes means nothing is draining the queue |
+| Failures so far | With the most recent reason Shanfix gave |
+| Enquiries unannounced | Notifications never attempted, because SMS was off |
+
+The verdict line at the top is the first blocking failure, since that is the one to fix
+first — but everything after it is reported too, so fixing one problem does not simply
+reveal the next.
 
 ### Nothing is sent during a visitor's request
 
