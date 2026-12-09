@@ -53,6 +53,7 @@ class SmsController extends Controller
             'recipients' => Notify::companyNumbers(),
             'configured' => Sms::configured(),
             'ready'      => Sms::enabled(),
+            'skipped'    => Sms::skipped(),
         ], 'layouts.admin');
     }
 

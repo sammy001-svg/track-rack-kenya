@@ -1,6 +1,7 @@
 <?php
 use App\Core\Auth;
 use App\Core\Session;
+use App\Core\Sms;
 use App\Models\Booking;
 use App\Models\Message;
 use App\Models\Order;
@@ -18,8 +19,15 @@ $orderCounts = (new Order())->countByStatus();
 $openOrders  = ($orderCounts['pending'] ?? 0) + ($orderCounts['confirmed'] ?? 0) + ($orderCounts['processing'] ?? 0);
 
 // Queued messages clear on their own within the minute, so the badge counts
-// only the ones that have given up and need somebody to look at them.
-$failedSms   = Auth::isAdmin() ? (new SmsMessage())->count("`status` = 'failed'") : 0;
+// only the ones that have given up and need somebody to look at them -- plus
+// the notifications never attempted at all, because text messages were off.
+// Those are the dangerous ones: they leave no row anywhere, so without this
+// the sidebar would look perfectly calm while every alert went nowhere.
+$failedSms = 0;
+if (Auth::isAdmin()) {
+    $failedSms = (new SmsMessage())->count("`status` = 'failed'")
+        + (int) (Sms::skipped()['count'] ?? 0);
+}
 
 $initials = '';
 foreach (preg_split('/\s+/', (string) ($user['name'] ?? 'TR')) as $part) {

@@ -249,6 +249,9 @@ class Sms
             // request and waiting on the network to draw a page.
             self::rememberBalance($data['remaining_units'] ?? $data['sms_units'] ?? null);
 
+            // Something got through, so whatever was missed before is over.
+            self::clearSkipped();
+
             return [
                 'ok'        => true,
                 'id'        => isset($data['message_id']) ? (string) $data['message_id'] : null,
@@ -309,6 +312,62 @@ class Sms
             Setting::put('sms_balance_at', date('Y-m-d H:i:s'));
         } catch (\Throwable) {
             // Cosmetic. Never worth failing a send over.
+        }
+    }
+
+    /**
+     * Record that something wanted to send a text and could not, because
+     * this was switched off or was never set up.
+     *
+     * Without this the failure is perfectly silent: an enquiry arrives, the
+     * notification layer finds SMS disabled, returns 0, and nobody learns
+     * anything. The first anyone knows is a customer asking why they never
+     * heard back. A quote request that nobody was told about is exactly the
+     * thing this system exists to prevent, so the near miss is counted and
+     * shown on the Text messages screen.
+     *
+     * Deliberately not an exception and not a log file: it has to appear
+     * where somebody is already looking.
+     */
+    public static function noteSkipped(): void
+    {
+        try {
+            $count = (int) Setting::get('sms_skipped', '0');
+            Setting::put('sms_skipped', (string) ($count + 1));
+            Setting::put('sms_skipped_at', date('Y-m-d H:i:s'));
+        } catch (\Throwable) {
+            // Bookkeeping. Never worth failing an enquiry over.
+        }
+    }
+
+    /**
+     * How many notifications have gone unsent since this last worked.
+     *
+     * @return array{count:int, at:string}|null
+     */
+    public static function skipped(): ?array
+    {
+        $count = (int) Setting::get('sms_skipped', '0');
+        $at    = (string) Setting::get('sms_skipped_at', '');
+
+        return ($count < 1 || $at === '') ? null : ['count' => $count, 'at' => $at];
+    }
+
+    /**
+     * Forget the near misses. Called when a message actually reaches
+     * Shanfix, because that is the only proof the problem is over --
+     * filling the credentials in is not, as a wrong key looks identical
+     * until something is sent.
+     */
+    private static function clearSkipped(): void
+    {
+        try {
+            if ((int) Setting::get('sms_skipped', '0') !== 0) {
+                Setting::put('sms_skipped', '0');
+                Setting::put('sms_skipped_at', '');
+            }
+        } catch (\Throwable) {
+            // As above.
         }
     }
 

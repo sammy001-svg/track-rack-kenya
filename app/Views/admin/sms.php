@@ -11,6 +11,7 @@
  * @var array   $recipients company numbers currently being alerted
  * @var bool    $configured address, client ID and key are all present
  * @var bool    $ready      configured, and sending is switched on
+ * @var ?array  $skipped    notifications missed while this was off, or null
  */
 
 use App\Core\Sms;
@@ -100,6 +101,22 @@ $readable = static function (string $number): string {
         <?= e(floor($overdue / 60)) ?> minutes. The cron job that sends them does not
         appear to be running. Add this on the server, to run every minute:
         <code>php <?= e(BASE_PATH) ?>/bin/sms-worker.php --quiet</code>
+      </p>
+    <?php endif; ?>
+
+    <?php /* Enquiries that arrived while this was off. Counted because the
+             alternative is finding out from the customer. */ ?>
+    <?php if ($skipped !== null): ?>
+      <p class="a-sms-alarm">
+        <strong><?= (int) $skipped['count'] ?></strong>
+        notification<?= $skipped['count'] === 1 ? '' : 's' ?>
+        <?= $skipped['count'] === 1 ? 'was' : 'were' ?> not sent because text messages
+        <?= $configured ? 'are switched off' : 'have never been set up' ?>.
+        The most recent was <?= e(time_ago($skipped['at'])) ?>.
+        <?= $configured
+              ? 'Tick "Send text messages at all" below.'
+              : 'Fill in the three fields below, then press Check connection.' ?>
+        The enquiries themselves are all safe — only the alerts were missed.
       </p>
     <?php endif; ?>
   </div>

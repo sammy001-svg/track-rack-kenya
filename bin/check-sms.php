@@ -510,6 +510,69 @@ foreach ([
     check((string) $input, $got === $expected, "gave {$got}");
 }
 
+// ---------------------------------------------------------------------
+heading('An enquiry nobody was told about leaves a trace');
+// ---------------------------------------------------------------------
+
+// A quote request arrived on the live site and no text was sent, because
+// text messages had never been set up. Notify found SMS disabled, returned
+// 0, and said nothing anywhere. Nobody can fix what nobody can see, so the
+// near miss is now counted and shown on the Text messages screen.
+
+Setting::put('sms_base_url', '');
+Setting::put('sms_client_id', '');
+Setting::put('sms_api_key', '');
+Setting::put('sms_skipped', '0');
+Setting::put('sms_skipped_at', '');
+
+check('an unconfigured install is not "enabled"', !Sms::enabled());
+check('nothing missed yet', Sms::skipped() === null);
+
+Notify::quoteRequested([
+    'reference'     => 'TR-CHECK-0001',
+    'customer_name' => 'Jane Wanjiru',
+    'phone'         => '0722123456',
+    'location'      => 'Karen',
+], 2);
+
+$missed = Sms::skipped();
+check(
+    'a quote request with SMS off is counted',
+    $missed !== null && $missed['count'] >= 1,
+    'the failure is still silent'
+);
+check(
+    'and it records when',
+    $missed !== null && strtotime((string) $missed['at']) > time() - 120,
+    'no timestamp, so the screen cannot say how long this has been going on'
+);
+
+$firstCount = (int) ($missed['count'] ?? 0);
+Notify::contactReceived(['name' => 'A', 'phone' => '0722123456', 'subject' => 'x']);
+check(
+    'a second enquiry adds to it',
+    (int) (Sms::skipped()['count'] ?? 0) > $firstCount,
+    'the count does not move, so it cannot show how much was missed'
+);
+
+// A deliberate "do not alert us" is a choice, not a fault, and must not be
+// counted -- otherwise the screen cries wolf at somebody who meant it.
+Setting::put('sms_base_url', 'https://sms.example.com');
+Setting::put('sms_client_id', 'cid');
+Setting::put('sms_api_key', 'key');
+Setting::put('sms_enabled', '1');
+Setting::put('sms_notify_us', '0');
+Setting::put('sms_notify_customers', '0');
+Setting::put('sms_skipped', '0');
+Setting::put('sms_skipped_at', '');
+
+Notify::contactReceived(['name' => 'B', 'phone' => '0722123456', 'subject' => 'y']);
+check(
+    'switching alerts off deliberately is not counted',
+    Sms::skipped() === null,
+    'a deliberate choice is being reported as a fault'
+);
+
 // Settings and test rows are undone by the shutdown function registered
 // above, so there is nothing to tidy up here.
 echo PHP_EOL . '  ' . ($failed === 0 ? 'ALL PASSED' : $failed . ' FAILED') . PHP_EOL;

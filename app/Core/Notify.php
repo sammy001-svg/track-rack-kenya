@@ -377,7 +377,15 @@ class Notify
      */
     private static function toCompany(string $event, ?string $reference, string $body): int
     {
-        if (!Sms::enabled() || setting('sms_notify_us', '1') !== '1') {
+        // Switched off deliberately is a choice and says nothing. Not set up
+        // is a fault, and counts: an enquiry arrived that nobody was told
+        // about, and that must not pass without trace.
+        if (!Sms::enabled()) {
+            Sms::noteSkipped();
+            return 0;
+        }
+
+        if (setting('sms_notify_us', '1') !== '1') {
             return 0;
         }
 
@@ -393,7 +401,14 @@ class Notify
     /** Queue a message to the customer, if we have a mobile number for them. */
     private static function toClient(string $phone, string $event, ?string $reference, string $body): int
     {
-        if (!Sms::enabled() || setting('sms_notify_customers', '1') !== '1') {
+        // As above: a customer who was never told their request arrived is
+        // the same fault seen from the other side.
+        if (!Sms::enabled()) {
+            Sms::noteSkipped();
+            return 0;
+        }
+
+        if (setting('sms_notify_customers', '1') !== '1') {
             return 0;
         }
 

@@ -347,7 +347,27 @@ attempt rather than retrying for hours.
 
 **Admin → Text messages** shows every message sent or waiting, what each cost, the credit
 left on the account, and a one-click resend for anything that failed. The sidebar badge
-counts failures only, since queued messages clear on their own within the minute.
+counts failures and near misses, not queued messages, which clear on their own within
+the minute.
+
+### Not set up is itself reported
+
+The worst failure here is the quiet one. With no credentials entered, an enquiry arrives,
+the notification layer finds SMS disabled, sends nothing and returns — leaving no row, no
+log and no error. Everything looks fine until a customer asks why they never heard back.
+
+So a notification that could not even be attempted is counted. The Text messages screen
+says how many were missed, when the last one was, and which of the two reasons applies:
+
+> **4** notifications were not sent because text messages have never been set up. The most
+> recent was 22 min ago. Fill in the three fields below, then press Check connection. The
+> enquiries themselves are all safe — only the alerts were missed.
+
+The count appears on the sidebar badge too, so it is visible without opening the screen,
+and it clears the moment a message actually reaches Shanfix — not when the credentials are
+filled in, because a wrong key looks identical until something is sent.
+
+Deliberately switching alerts off is a choice, not a fault, and is never counted.
 
 Copy is written as plain ASCII and kept inside one 160-character segment. Customers' own
 words reach these templates, so accented letters and the curly quotes a word processor
