@@ -32,8 +32,23 @@ foreach ($items as $row) {
 
         <?php require APP_PATH . '/Views/partials/honeypot.php'; ?>
 
-        <?php if ($err('items') !== ''): ?>
-          <p class="field__error" style="margin-bottom:1.5rem"><?= e($err('items')) ?></p>
+        <?php /* An empty list is the one thing on this page that cannot be
+                 fixed by correcting a field, so it is said here, in full,
+                 before the first question is asked. It used to be a line of
+                 small red text that a visitor on a phone met only after
+                 filling the form in and scrolling past it. */ ?>
+        <?php if ($items === []): ?>
+          <div class="quote-empty">
+            <h2 class="quote-empty__title">There is nothing on your quote list yet</h2>
+            <p class="quote-empty__body">
+              A quote is priced against the items you want, so we need those first.
+              Browse the catalogue and press <strong>Add to quote list</strong> on
+              anything you would like priced — then come back and send this form.
+            </p>
+            <a class="btn" href="<?= e(url('/shop')) ?>">Browse the catalogue</a>
+          </div>
+        <?php elseif ($err('_items') !== ''): ?>
+          <p class="field__error" style="margin-bottom:1.5rem"><?= e($err('_items')) ?></p>
         <?php endif; ?>
 
         <fieldset class="fieldset" style="border:0;padding:0;margin:0">
@@ -98,8 +113,17 @@ foreach ($items as $row) {
         </fieldset>
 
         <div style="margin-top:2.25rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:center">
-          <button class="btn btn--lg" type="submit">Send Quote Request</button>
-          <a class="link" href="<?= e(url('/quote')) ?>" style="color:var(--text-faint)">Back to the list</a>
+          <?php /* With nothing on the list the button cannot succeed, so it does
+                   not pretend otherwise. Offering a Send that is certain to be
+                   refused is what let somebody fill the whole form in first. */ ?>
+          <button class="btn btn--lg" type="submit" <?= $items === [] ? 'disabled' : '' ?>>
+            Send Quote Request
+          </button>
+          <?php if ($items === []): ?>
+            <span class="field__hint" style="margin:0">Add an item first — nothing to quote for yet.</span>
+          <?php else: ?>
+            <a class="link" href="<?= e(url('/quote')) ?>" style="color:var(--text-faint)">Back to the list</a>
+          <?php endif; ?>
         </div>
 
         <p class="field__hint" style="margin-top:1.25rem;max-width:46ch">

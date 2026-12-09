@@ -191,6 +191,32 @@ check(
     'formError() hijacked a message the form already shows'
 );
 
+// An empty quote list is the other thing no field can fix. It was keyed
+// `items`, so a customer who reached the form without adding anything
+// filled it in, pressed Send, and was told to correct highlighted fields
+// that did not exist -- the honeypot's dead end, in a second place.
+$quote = (string) @file_get_contents($root . '/app/Controllers/QuoteController.php');
+
+check(
+    'an empty quote list is a form-level error',
+    str_contains($quote, "addManualError(\n                '_items'")
+        || str_contains($quote, "addManualError('_items'"),
+    "still keyed 'items', so the flash falls back to the generic line"
+);
+
+$form = (string) @file_get_contents($root . '/app/Views/site/quote-form.php');
+
+check(
+    'the form says so before the first question',
+    str_contains($form, 'quote-empty'),
+    'the empty list is only mentioned beside or below the form'
+);
+check(
+    'Send is not offered when it cannot work',
+    str_contains($form, "\$items === [] ? 'disabled' : ''"),
+    'a button certain to be refused invites the whole form to be filled in'
+);
+
 // ---------------------------------------------------------------------
 heading('No controller leaves the customer at a dead end');
 // ---------------------------------------------------------------------

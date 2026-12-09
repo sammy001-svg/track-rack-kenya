@@ -159,8 +159,16 @@ class QuoteController extends Controller
             ->max('location', 150, 'Location')
             ->max('notes', 4000, 'Notes');
 
+        // Form-level, not a field: there is no box on screen to highlight, so
+        // the generic "correct the highlighted fields" line would send them
+        // round the same loop the honeypot used to. The underscore puts it in
+        // the flash itself, where it is the first thing read.
         if ($items === []) {
-            $validator->addManualError('items', 'Your quote list is empty. Add at least one item before sending.');
+            $validator->addManualError(
+                '_items',
+                'Your quote list is empty, so there is nothing to quote for. '
+                . 'Add the items you want priced from the catalogue, then send this form.'
+            );
         }
 
         if ($validator->fails()) {
