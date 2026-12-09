@@ -108,10 +108,19 @@ if ($testTo !== null) {
         exit(1);
     }
 
-    $message = setting('site_name', 'Tack Rack') . ': SMS notifications are working. '
+    $message = setting('site_name', 'Tack Rack') . ': text notifications are working. '
         . 'Sent ' . date('j M Y, H:i') . '.';
 
     $result = (new Sms())->send($number, $message);
+
+    // Written down either way, so the admin log and the day's spend account
+    // for a test sent from the command line as well as from the screen.
+    $queue->record([
+        'recipient' => $number,
+        'body'      => $message,
+        'event'     => 'test.message',
+        'audience'  => 'company',
+    ], $result);
 
     say($result['ok']
         ? '  Sent to ' . $number . '. ' . ($result['units'] !== null ? $result['units'] . ' unit(s) charged, ' : '')

@@ -16,7 +16,7 @@ use RuntimeException;
  * `sms_messages` and sent by cron, so a gateway that is slow, out of credit
  * or unreachable cannot delay a form submission or lose an enquiry.
  *
- * Credentials live in Admin → Settings → sms.
+ * Credentials live in Admin → Text messages.
  */
 class Sms
 {
@@ -244,6 +244,11 @@ class Sms
                 isset($data['message_id']) ? ' id=' . $data['message_id'] : ''
             ));
 
+            // Shanfix reports what is left on every successful call, so the
+            // admin screen can show the credit without making its own
+            // request and waiting on the network to draw a page.
+            self::rememberBalance($data['remaining_units'] ?? $data['sms_units'] ?? null);
+
             return [
                 'ok'        => true,
                 'id'        => isset($data['message_id']) ? (string) $data['message_id'] : null,
@@ -283,6 +288,44 @@ class Sms
             'retryable' => $retryable,
             'raw'       => [],
         ];
+    }
+
+    /**
+     * Note the credit Shanfix last reported, and when.
+     *
+     * Kept so that the admin screen can show what is left without calling
+     * out to Shanfix every time somebody opens it — a page that waits on
+     * another server to render is a page that is sometimes broken. The
+     * figure is refreshed by every message sent and by Check connection.
+     */
+    private static function rememberBalance($units): void
+    {
+        if ($units === null || !is_numeric($units)) {
+            return;
+        }
+
+        try {
+            Setting::put('sms_balance', (string) (float) $units);
+            Setting::put('sms_balance_at', date('Y-m-d H:i:s'));
+        } catch (\Throwable) {
+            // Cosmetic. Never worth failing a send over.
+        }
+    }
+
+    /**
+     * The last known credit, or null if we have never successfully spoken
+     * to Shanfix.
+     *
+     * @return array{units:float, at:string}|null
+     */
+    public static function lastBalance(): ?array
+    {
+        $units = Setting::get('sms_balance', '');
+        $at    = (string) Setting::get('sms_balance_at', '');
+
+        return ($units === '' || $at === '')
+            ? null
+            : ['units' => (float) $units, 'at' => $at];
     }
 
     public static function log(string $line): void

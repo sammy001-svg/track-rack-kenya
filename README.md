@@ -277,17 +277,43 @@ SMS notifications go out through **Shanfix SMS**, over its `/api/v1` endpoints. 
 alongside email rather than replacing it: the office is alerted the moment an enquiry
 arrives, and the customer is kept informed as it moves.
 
-Configure it in **Settings → sms**. Nothing is queued or sent until `sms_enabled` is `1`
-and the Shanfix address, client ID and API key are filled in, so an installation without
-credentials behaves exactly as it did before.
+### Setting it up
 
-| Setting | What it is |
+Everything lives on one screen, **Admin → Text messages**. There are three required
+fields, all of them from the API section of your Shanfix account:
+
+| Field | What it is |
 | --- | --- |
-| `sms_base_url` | The Shanfix installation, e.g. `https://sms.example.com`. A trailing `/api/v1` is tolerated. |
-| `sms_client_id` / `sms_api_key` | From the API section of your Shanfix account |
-| `sms_sender_id` | An approved sender ID. Left blank, Shanfix uses the account's first approved one |
-| `sms_notify_numbers` | Extra numbers to alert, one per line. **The shop telephone number is always included** — this is for additions |
-| `sms_notify_*` | A switch per event: quotes, messages, repairs, bookings, orders, and one for everything customer-facing |
+| Shanfix address | The installation, e.g. `sms.shanfix.co.ke`. A scheme and a trailing `/api/v1` are both tolerated. |
+| API client ID | Sent as the `X-Client-Id` header |
+| API key | Sent as `X-Api-Key`. Stored, never shown again — leave the field blank to keep the saved one, or **Clear the key** to remove it. |
+
+Optional: a **Sender ID** (left blank, Shanfix uses the first approved ID on the account),
+and **extra numbers to alert**, one per line. The shop telephone number from Site settings
+is always alerted, so that box is for additions only.
+
+Two checkboxes decide who hears anything: one for alerting the shop when an enquiry
+arrives, one for keeping customers informed about their own. A third, **Send text messages
+at all**, is the pause switch — it lets you stop sending without throwing the credentials
+away.
+
+Nothing can send until the address, client ID and API key are all present, so an
+installation without credentials behaves exactly as it did before.
+
+### Proving it works
+
+Credentials that look right and messages that never arrive is the failure this screen is
+built to rule out, so the test runs in the same order the system does:
+
+1. **Check connection** asks Shanfix whether it accepts the credentials and reports the
+   credit on the account. It sends nothing and costs nothing.
+2. **Send test message** sends one real message to a handset you can look at, bypassing
+   the queue. It costs one unit and is logged like any other.
+3. **The queue** is the part the first two cannot prove. After a real enquiry the
+   *Waiting* figure should fall to zero within the minute. If messages sit there, the
+   screen says so in as many words and prints the cron line to add — that is the only
+   failure here that is otherwise silent, because a cron job that never runs produces no
+   error anywhere.
 
 ### Nothing is sent during a visitor's request
 

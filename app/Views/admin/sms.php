@@ -1,18 +1,19 @@
 <?php
 /**
- * Admin → Text messages.
+ * Admin → Text messages. Setting it up, proving it works, and what it did.
  *
  * @var array   $messages
  * @var ?string $status
  * @var array   $counts
- * @var int     $due
+ * @var int     $due        messages waiting to go out
+ * @var ?int    $overdue    seconds the longest-waiting one has waited
  * @var float   $unitsToday
- * @var ?array  $balance     units/currency/client, or null if unreadable
- * @var array   $recipients  company numbers currently being alerted
- * @var bool    $ready       switched on and configured
- * @var bool    $configured  credentials present, switched on or not
+ * @var array   $recipients company numbers currently being alerted
+ * @var bool    $configured address, client ID and key are all present
+ * @var bool    $ready      configured, and sending is switched on
  */
 
+use App\Core\Sms;
 use App\Models\SmsMessage;
 
 $badge = [
@@ -22,13 +23,21 @@ $badge = [
     'cancelled' => ['closed', 'Cancelled'],
 ];
 
+$balance  = Sms::lastBalance();
+$hasKey   = trim((string) setting('sms_api_key', '')) !== '';
+
+// The cron job is the one part of this that fails silently: the rows just
+// sit there, with no error to find. Five minutes of waiting is generous for
+// a job that should run every minute.
+$cronStalled = $overdue !== null && $overdue > 300;
+
 $tab = static function (?string $key, string $label, int $count) use ($status): void {
     $href = url('/admin/sms' . ($key === null ? '' : '?status=' . $key));
     echo '<a class="a-tab ' . ($status === $key ? 'is-active' : '') . '" href="' . e($href) . '">'
         . e($label) . ' <span>' . $count . '</span></a>';
 };
 
-// 0722 763 279 reads better than 254722763279 on screen.
+/** 0722 763 279 reads better than 254722763279. */
 $readable = static function (string $number): string {
     if (!str_starts_with($number, '254') || strlen($number) !== 12) {
         return $number;
@@ -38,105 +47,236 @@ $readable = static function (string $number): string {
 };
 ?>
 
-<?php if (!$configured): ?>
-  <section class="a-panel" style="margin-bottom:1.1rem">
-    <div class="a-panel__body">
-      <h2 style="margin:0 0 .5rem">Text messages are not set up yet</h2>
-      <p class="a-muted" style="margin:0 0 .9rem;max-width:58ch">
-        Notifications go out through Shanfix SMS. Add the address of your Shanfix installation,
-        the API client ID and the API key on the settings screen, then switch SMS on. Until then
-        nothing is queued and nothing is sent — email notifications carry on as before.
-      </p>
-      <a class="a-btn" href="<?= e(url('/admin/settings')) ?>">Open settings</a>
-    </div>
-  </section>
-<?php elseif (!$ready): ?>
-  <section class="a-panel" style="margin-bottom:1.1rem">
-    <div class="a-panel__body">
-      <h2 style="margin:0 0 .5rem">Switched off</h2>
-      <p class="a-muted" style="margin:0 0 .9rem;max-width:58ch">
-        The Shanfix credentials are in place but <strong>Send SMS notifications</strong> is set to 0,
-        so nothing is being queued or sent.
-      </p>
-      <a class="a-btn" href="<?= e(url('/admin/settings')) ?>">Switch it on</a>
-    </div>
-  </section>
-<?php endif; ?>
-
-<div class="a-grid a-grid--2" style="margin-bottom:1.1rem">
-  <section class="a-panel">
-    <div class="a-panel__head"><h2>Account</h2></div>
-    <div class="a-panel__body a-stack">
+<?php /* ---------------------------------------------------------------
+        Where this stands, in one line
+   --------------------------------------------------------------- */ ?>
+<section class="a-panel a-sms-status a-sms-status--<?= $ready ? 'on' : ($configured ? 'paused' : 'off') ?>">
+  <div class="a-panel__body">
+    <div class="a-sms-status__row">
       <div>
-        <span class="a-label">Credit remaining</span>
-        <p style="margin:.2rem 0 0;font:600 1.35rem/1.2 Georgia,serif">
-          <?php if ($balance === null): ?>
-            <span class="a-faint" style="font-size:1rem">
-              <?= $configured ? 'Could not be read just now' : 'Not configured' ?>
-            </span>
+        <h2 class="a-sms-status__title">
+          <?php if (!$configured): ?>
+            Not connected yet
+          <?php elseif (!$ready): ?>
+            Connected, but sending is switched off
           <?php else: ?>
-            <?= e(number_format($balance['units'], 2)) ?>
-            <span class="a-faint" style="font-size:.8rem;font-weight:400">units</span>
+            Sending is on
+          <?php endif; ?>
+        </h2>
+        <p class="a-sms-status__note">
+          <?php if (!$configured): ?>
+            Fill in the three boxes below, save, then press <strong>Check connection</strong>.
+            Nothing is sent and nothing is queued until then — email notifications
+            carry on as they are.
+          <?php elseif (!$ready): ?>
+            The credentials are saved. Tick <strong>Send text messages at all</strong>
+            and save to start sending.
+          <?php else: ?>
+            Enquiries reach us by text, and customers hear back about theirs.
+            <?php if ($balance !== null): ?>
+              <strong><?= e(number_format($balance['units'], 2)) ?></strong> units of credit
+              as of <?= e(time_ago($balance['at'])) ?>.
+            <?php endif; ?>
           <?php endif; ?>
         </p>
-        <?php if ($balance !== null && $balance['client'] !== ''): ?>
-          <span class="a-hint">Shanfix account: <?= e($balance['client']) ?></span>
-        <?php endif; ?>
       </div>
 
-      <div>
-        <span class="a-label">Spent today</span>
-        <p style="margin:.2rem 0 0"><?= e(number_format($unitsToday, 2)) ?> units</p>
-      </div>
-
-      <div>
-        <span class="a-label">We are alerted on</span>
-        <?php if ($recipients === []): ?>
-          <p class="a-faint" style="margin:.2rem 0 0">
-            No usable mobile number. Add one under <em>Numbers to alert</em> in settings — the
-            shop number is used automatically if it is a mobile.
-          </p>
-        <?php else: ?>
-          <p style="margin:.2rem 0 0">
-            <?php foreach ($recipients as $number): ?>
-              <span class="a-badge a-badge--plain" style="margin:0 .3rem .3rem 0"><?= e($readable($number)) ?></span>
-            <?php endforeach; ?>
-          </p>
-        <?php endif; ?>
-        <span class="a-hint">Every enquiry alert goes to each of these.</span>
+      <div class="a-sms-status__figs">
+        <div>
+          <span class="a-label">Waiting</span>
+          <strong><?= (int) $due ?></strong>
+        </div>
+        <div>
+          <span class="a-label">Spent today</span>
+          <strong><?= e(number_format($unitsToday, 2)) ?></strong>
+        </div>
       </div>
     </div>
-  </section>
 
+    <?php if ($cronStalled): ?>
+      <p class="a-sms-alarm">
+        <strong><?= (int) $due ?></strong> message<?= $due === 1 ? '' : 's' ?>
+        <?= $due === 1 ? 'has' : 'have' ?> been waiting over
+        <?= e(floor($overdue / 60)) ?> minutes. The cron job that sends them does not
+        appear to be running. Add this on the server, to run every minute:
+        <code>php <?= e(BASE_PATH) ?>/bin/sms-worker.php --quiet</code>
+      </p>
+    <?php endif; ?>
+  </div>
+</section>
+
+<div class="a-grid a-grid--2 a-sms-setup" style="margin:1.1rem 0">
+
+  <?php /* -----------------------------------------------------------
+          Step one: connect it
+     ----------------------------------------------------------- */ ?>
   <section class="a-panel">
-    <div class="a-panel__head"><h2>Send a test</h2></div>
-    <form method="post" action="<?= e(url('/admin/sms/test')) ?>">
+    <div class="a-panel__head">
+      <h2>Connection</h2>
+      <p>From the API section of your Shanfix account.</p>
+    </div>
+
+    <form method="post" action="<?= e(url('/admin/sms/save')) ?>">
       <?= csrf_field() ?>
+      <input type="hidden" name="_fields"
+             value="sms_base_url,sms_client_id,sms_api_key,sms_sender_id,sms_enabled">
+
       <div class="a-panel__body a-stack">
         <label class="a-field">
-          <span class="a-label">Mobile number</span>
-          <input class="a-input" type="tel" name="phone" placeholder="0722 123 456"
-                 inputmode="tel" autocomplete="off" required>
+          <span class="a-label">Shanfix address</span>
+          <input class="a-input" type="text" name="sms_base_url" spellcheck="false"
+                 value="<?= e(setting('sms_base_url', '')) ?>" placeholder="sms.shanfix.co.ke">
+        </label>
+
+        <label class="a-field">
+          <span class="a-label">API client ID</span>
+          <input class="a-input" type="text" name="sms_client_id" spellcheck="false"
+                 value="<?= e(setting('sms_client_id', '')) ?>" autocomplete="off">
+        </label>
+
+        <label class="a-field">
+          <span class="a-label">API key</span>
+          <input class="a-input" type="password" name="sms_api_key" autocomplete="new-password"
+                 placeholder="<?= $hasKey ? 'Saved — leave blank to keep it' : '' ?>">
           <span class="a-hint">
-            Sent immediately rather than queued, so you find out now whether the credentials work.
-            It costs one unit.
+            <?php if ($hasKey): ?>
+              Saved, and never shown again. Leave this blank unless you are replacing it.
+            <?php else: ?>
+              Stored as given and never displayed back.
+            <?php endif; ?>
           </span>
         </label>
 
-        <?php if ($due > 0): ?>
-          <p class="a-muted" style="margin:0">
-            <strong><?= (int) $due ?></strong> message<?= $due === 1 ? '' : 's' ?> waiting to go out.
-            These are sent by the cron job, usually within a minute.
-          </p>
-        <?php endif; ?>
+        <label class="a-field">
+          <span class="a-label">Sender ID <span class="a-faint">— optional</span></span>
+          <input class="a-input" type="text" name="sms_sender_id" spellcheck="false"
+                 value="<?= e(setting('sms_sender_id', '')) ?>" placeholder="TACKRACK">
+          <span class="a-hint">Left blank, Shanfix uses the first approved ID on the account.</span>
+        </label>
+
+        <label class="a-check">
+          <input type="checkbox" name="sms_enabled" value="1"
+                 <?= setting('sms_enabled', '1') === '1' ? 'checked' : '' ?>>
+          Send text messages at all
+        </label>
       </div>
+
       <div class="a-panel__foot">
-        <button class="a-btn" type="submit" <?= $ready ? '' : 'disabled' ?>>Send test message</button>
+        <button class="a-btn" type="submit">Save</button>
+        <?php if ($hasKey): ?>
+          <button class="a-btn a-btn--ghost" type="submit"
+                  formaction="<?= e(url('/admin/sms/forget-key')) ?>">Clear the key</button>
+        <?php endif; ?>
       </div>
     </form>
   </section>
+
+  <?php /* -----------------------------------------------------------
+          Step two: prove it works
+     ----------------------------------------------------------- */ ?>
+  <section class="a-panel">
+    <div class="a-panel__head">
+      <h2>Test it</h2>
+      <p>Two checks, in this order.</p>
+    </div>
+
+    <div class="a-panel__body a-stack">
+      <div class="a-sms-test">
+        <div>
+          <strong>1. Check connection</strong>
+          <p class="a-hint">
+            Asks Shanfix whether it accepts the credentials, and reports the credit
+            on the account. Sends nothing and costs nothing.
+          </p>
+        </div>
+        <form method="post" action="<?= e(url('/admin/sms/test-connection')) ?>">
+          <?= csrf_field() ?>
+          <button class="a-btn a-btn--sm" type="submit" <?= $configured ? '' : 'disabled' ?>>
+            Check connection
+          </button>
+        </form>
+      </div>
+
+      <form method="post" action="<?= e(url('/admin/sms/test')) ?>" class="a-sms-test">
+        <?= csrf_field() ?>
+        <div>
+          <strong>2. Send a test message</strong>
+          <p class="a-hint">
+            Sends one real message to a handset you can look at, straight away rather
+            than through the queue. Costs one unit.
+          </p>
+          <label class="a-field" style="margin-top:.5rem">
+            <span class="a-label">Mobile number</span>
+            <input class="a-input" type="tel" name="phone" placeholder="0722 123 456"
+                   inputmode="tel" autocomplete="off" required>
+          </label>
+        </div>
+        <button class="a-btn a-btn--sm" type="submit" <?= $ready ? '' : 'disabled' ?>>
+          Send test
+        </button>
+      </form>
+
+      <p class="a-hint" style="margin:0">
+        <strong>3. The queue.</strong> Credentials can be perfect and messages still never
+        arrive, if nothing is draining the queue. After a real enquiry, the
+        <em>Waiting</em> figure above should fall to zero within a minute. If it climbs,
+        the cron job is not running.
+      </p>
+    </div>
+  </section>
 </div>
 
+<?php /* ---------------------------------------------------------------
+        Who hears about what
+   --------------------------------------------------------------- */ ?>
+<section class="a-panel" style="margin-bottom:1.1rem">
+  <div class="a-panel__head">
+    <h2>Who we tell</h2>
+  </div>
+
+  <form method="post" action="<?= e(url('/admin/sms/save')) ?>">
+    <?= csrf_field() ?>
+    <input type="hidden" name="_fields" value="sms_notify_numbers,sms_notify_us,sms_notify_customers">
+
+    <div class="a-panel__body a-form-grid a-form-grid--2">
+      <label class="a-field a-col-full">
+        <span class="a-label">Extra numbers to alert</span>
+        <textarea class="a-textarea" name="sms_notify_numbers" rows="3"
+                  placeholder="0722 123 456&#10;0733 987 654"><?= e(setting('sms_notify_numbers', '')) ?></textarea>
+        <span class="a-hint">
+          One per line.
+          <?php if ($recipients === []): ?>
+            The shop number in Settings → contact is used automatically when it is a mobile;
+            right now it is not, so add at least one number here or no alert can reach anybody.
+          <?php else: ?>
+            The shop number is always included. Alerts currently go to
+            <?php foreach ($recipients as $i => $number): ?><?= $i > 0 ? ', ' : '' ?><strong><?= e($readable($number)) ?></strong><?php endforeach; ?>.
+          <?php endif; ?>
+        </span>
+      </label>
+
+      <label class="a-check a-col-full">
+        <input type="checkbox" name="sms_notify_us" value="1"
+               <?= setting('sms_notify_us', '1') === '1' ? 'checked' : '' ?>>
+        Alert us when an enquiry arrives — a quote request, a message, a repair, a fitting or an order
+      </label>
+
+      <label class="a-check a-col-full">
+        <input type="checkbox" name="sms_notify_customers" value="1"
+               <?= setting('sms_notify_customers', '1') === '1' ? 'checked' : '' ?>>
+        Keep customers informed about their own enquiry as it moves
+      </label>
+    </div>
+
+    <div class="a-panel__foot">
+      <button class="a-btn" type="submit">Save</button>
+    </div>
+  </form>
+</section>
+
+<?php /* ---------------------------------------------------------------
+        What it has done
+   --------------------------------------------------------------- */ ?>
 <section class="a-panel">
   <div class="a-panel__head">
     <div class="a-tabs">
@@ -156,7 +296,7 @@ $readable = static function (string $number): string {
       <h3>Nothing here</h3>
       <p>
         <?= $status === null
-            ? 'No text messages have been queued yet. They appear here the moment an enquiry, quote or order comes in.'
+            ? 'No text messages yet. They appear here the moment an enquiry, quote or order comes in.'
             : 'There are no ' . e(strtolower(SmsMessage::STATUSES[$status] ?? '')) . ' messages.' ?>
       </p>
     </div>

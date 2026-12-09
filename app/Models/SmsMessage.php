@@ -86,6 +86,39 @@ class SmsMessage extends Model
     }
 
     /**
+     * Write down a message that has already gone out, bypassing the queue.
+     *
+     * The test message on the admin screen is sent directly, because the
+     * point of a test is an answer now rather than in a minute. It still
+     * costs a unit and still belongs in the record: without this, the one
+     * message somebody is most likely to want to point at later — "I sent
+     * a test at four o'clock and nothing arrived" — would be the only one
+     * missing from the log, and the day's spend would understate itself.
+     *
+     * @param array{recipient:string, body:string, event:string, audience?:string, reference?:?string} $message
+     * @param array{ok:bool, id:?string, units:?float, error:?string}                                  $result
+     */
+    public function record(array $message, array $result): int
+    {
+        $now = self::now();
+
+        return $this->create([
+            'recipient'   => $message['recipient'],
+            'body'        => $message['body'],
+            'event'       => $message['event'],
+            'audience'    => ($message['audience'] ?? 'client') === 'company' ? 'company' : 'client',
+            'reference'   => $message['reference'] ?? null,
+            'status'      => $result['ok'] ? 'sent' : 'failed',
+            'attempts'    => 1,
+            'due_at'      => $now,
+            'sent_at'     => $result['ok'] ? $now : null,
+            'provider_id' => $result['id'] ?? null,
+            'units'       => $result['units'] ?? null,
+            'last_error'  => $result['ok'] ? null : mb_substr((string) ($result['error'] ?? ''), 0, 255),
+        ]);
+    }
+
+    /**
      * The messages that are ready to go, oldest first.
      *
      * The limit matters: Shanfix allows 60 sends a minute and the worker runs
@@ -103,6 +136,26 @@ class SmsMessage extends Model
     public function countDue(): int
     {
         return $this->count(self::DUE, self::dueParams());
+    }
+
+    /**
+     * How many seconds the longest-waiting due message has been waiting,
+     * or null if nothing is due.
+     *
+     * This is how the admin screen tells whether the cron job is running.
+     * Credentials can be perfect and messages still never arrive, because
+     * nothing is draining the queue — and that failure is silent, since
+     * there is no error anywhere: the rows simply sit there. A number that
+     * keeps climbing says so plainly.
+     */
+    public function oldestDueAge(): ?int
+    {
+        $oldest = $this->db()->value(
+            'SELECT MIN(`due_at`) FROM `sms_messages` WHERE ' . self::DUE,
+            self::dueParams()
+        );
+
+        return $oldest === null ? null : max(0, time() - (int) strtotime((string) $oldest));
     }
 
     /** Mark a message as being sent right now, before the attempt is made. */

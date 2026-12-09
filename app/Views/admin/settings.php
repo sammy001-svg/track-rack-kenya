@@ -5,12 +5,13 @@ $groupTitles = [
     'contact' => ['Contact details', 'Shown in the header, footer, contact page and quote emails.'],
     'social'  => ['Social profiles', 'Leave a field blank to hide that icon.'],
     'quotes'  => ['Quote handling', 'Where requests are sent and how references are formed.'],
-    'sms'     => [
-        'Text messages',
-        'Notifications sent through Shanfix SMS. Credentials come from your Shanfix account; '
-        . 'the shop telephone number above is always alerted, and any number added here is alerted as well.',
-    ],
 ];
+
+// Text messages have their own screen, where setting them up and testing
+// that it worked are the same job. Listing the same fields here as well
+// would give two places to change one thing, and one of them would be the
+// one somebody edited last.
+unset($groups['sms']);
 ?>
 
 <form method="post" action="<?= e(url('/admin/settings')) ?>" enctype="multipart/form-data" data-dirty-guard>
@@ -75,7 +76,9 @@ $groupTitles = [
         <h2>Technical notes</h2>
       </div>
       <div class="a-panel__body">
-        <div class="a-note">Database name, credentials, debug mode and email sending are set in <strong>config/config.php</strong> (or config.local.php) rather than here — they are deployment settings, not content.
+        <div class="a-note">Text messages are set up on their own screen — <strong>Text messages</strong> in the sidebar — where the credentials sit next to the buttons that test them.
+
+Database name, credentials, debug mode and email sending are set in <strong>config/config.php</strong> (or config.local.php) rather than here — they are deployment settings, not content.
 
 Quote requests are always written to the database first, so a mail failure never loses an enquiry. If notification emails are not arriving, set mail.enabled to true and configure sendmail on the server.</div>
       </div>

@@ -1283,3 +1283,74 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .a-danger-zone { flex-direction: column; align-items: flex-start; }
   .blog-editor__surface { min-height: 18rem; }
 }
+
+/* ---------------------------------------------------------------------
+   Text messages — the state of the integration, said once and plainly
+   --------------------------------------------------------------------- */
+.a-sms-status { border-left: 3px solid var(--a-line, #E3DFD7); }
+.a-sms-status--on     { border-left-color: #4C7A4C; }
+.a-sms-status--paused { border-left-color: #B99149; }
+.a-sms-status--off    { border-left-color: #B4401F; }
+
+.a-sms-status__row {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.a-sms-status__title { margin: 0 0 .3rem; font-size: 1.05rem; }
+.a-sms-status__note  { margin: 0; max-width: 62ch; line-height: 1.6; color: #6B655C; font-size: .88rem; }
+
+.a-sms-status__figs { display: flex; gap: 1.75rem; flex-shrink: 0; }
+.a-sms-status__figs strong {
+  display: block;
+  margin-top: .15rem;
+  font: 600 1.35rem/1.1 Georgia, serif;
+}
+
+.a-sms-alarm {
+  margin: 1rem 0 0;
+  padding: .75rem .9rem;
+  border-radius: 4px;
+  background: #FBF1EC;
+  color: #7A2E13;
+  font-size: .85rem;
+  line-height: 1.6;
+}
+.a-sms-alarm code {
+  display: block;
+  margin-top: .4rem;
+  padding: .4rem .55rem;
+  background: #fff;
+  border-radius: 3px;
+  font-size: .78rem;
+  word-break: break-all;
+}
+
+/* Connection and Test sit side by side and each ends where its content
+   ends. Stretching the shorter one to match leaves a panel with a pane of
+   empty cream below the last control, which reads as something missing. */
+.a-sms-setup { align-items: start; }
+
+/* The two tests: what it does on the left, the button on the right. */
+.a-sms-test {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: .9rem;
+  border-bottom: 1px solid var(--a-line, #E3DFD7);
+}
+.a-sms-test:last-of-type { padding-bottom: 0; border-bottom: 0; }
+.a-sms-test > div { flex: 1; min-width: 0; }
+.a-sms-test strong { font-size: .9rem; }
+.a-sms-test .a-hint { margin-top: .2rem; }
+.a-sms-test button { flex-shrink: 0; margin-top: .1rem; }
+
+@media (max-width: 720px) {
+  .a-sms-status__figs { gap: 1.25rem; }
+  .a-sms-test { flex-direction: column; }
+  .a-sms-test button { width: 100%; }
+}

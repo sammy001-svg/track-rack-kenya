@@ -26,6 +26,7 @@
 
 require __DIR__ . '/../app/bootstrap.php';
 
+use App\Controllers\Admin\SmsController;
 use App\Core\Database;
 use App\Core\Notify;
 use App\Core\Sms;
@@ -126,11 +127,13 @@ check('fit() leaves short text',      Sms::fit('Hello there') === 'Hello there')
 $highWater = (int) (Database::instance()->value('SELECT COALESCE(MAX(`id`), 0) FROM `sms_messages`'));
 $saved     = [];
 
-foreach ([
-    'sms_enabled', 'sms_base_url', 'sms_client_id', 'sms_api_key',
-    'sms_notify_numbers', 'sms_notify_quotes', 'sms_notify_customers',
-] as $key) {
-    $saved[$key] = (string) Setting::get($key, '');
+// Every sms_* setting, rather than a hand-kept list: the setup-form checks
+// below write through the real controller, and a list that falls behind what
+// the form can write leaves test values in a live installation's settings.
+foreach (Database::instance()->all(
+    "SELECT `key_name` FROM `settings` WHERE `group_name` = 'sms'"
+) as $row) {
+    $saved[$row['key_name']] = (string) Setting::get($row['key_name'], '');
 }
 
 register_shutdown_function(static function () use ($saved, $highWater): void {
@@ -315,14 +318,14 @@ check('every row carries an event', !in_array('', array_column($written, 'event'
 // A switch that is off must silence that event and nothing else.
 heading('The switches');
 
-Setting::put('sms_notify_quotes', '0');
+Setting::put('sms_notify_us', '0');
 $mark = (int) Database::instance()->value('SELECT COALESCE(MAX(`id`), 0) FROM `sms_messages`');
 Notify::quoteRequested(['reference' => 'QR-OFF', 'customer_name' => 'Test', 'phone' => '0722123456'], 1);
 $after = Database::instance()->all('SELECT `audience` FROM `sms_messages` WHERE `id` > :s', ['s' => $mark]);
 
 check('company switch off silences us', !in_array('company', array_column($after, 'audience'), true));
 check('the customer is still told',     in_array('client', array_column($after, 'audience'), true));
-Setting::put('sms_notify_quotes', '1');
+Setting::put('sms_notify_us', '1');
 
 Setting::put('sms_notify_customers', '0');
 $mark = (int) Database::instance()->value('SELECT COALESCE(MAX(`id`), 0) FROM `sms_messages`');
@@ -401,6 +404,96 @@ $queue->markSent($id, ['id' => 'SHANFIX-TEST-1', 'units' => 1.0]);
 $row = $queue->find($id);
 check('marking sent records the id',   $row['provider_id'] === 'SHANFIX-TEST-1' && $row['status'] === 'sent');
 check('and clears any error',          $row['last_error'] === null);
+
+// =====================================================================
+//  The setup form
+// =====================================================================
+//
+// Driven through the controller's own save(), because the three traps in it
+// are all invisible to the eye: an unticked checkbox posts nothing at all,
+// so absent has to mean off or a box could never be cleared; the API key is
+// rendered blank so it is never sent back to the browser, so blank has to
+// mean "keep it"; and two forms share the action, so each must only write
+// what it carried.
+heading('Saving the setup form');
+
+$probe = new class extends SmsController {
+    /**
+     * The real one sends a Location header and exits, which would end this
+     * check at the first call. Everything before it has already run.
+     */
+    protected function redirect(string $path): void
+    {
+    }
+};
+
+$save = static function (array $post) use ($probe): void {
+    $_POST = $post;
+    $probe->save();
+    $_POST = [];
+};
+
+Setting::put('sms_base_url', 'https://sms.example.com');
+Setting::put('sms_client_id', 'the-client');
+Setting::put('sms_api_key', 'the-secret');
+Setting::put('sms_enabled', '1');
+Setting::put('sms_notify_us', '1');
+Setting::put('sms_notify_customers', '1');
+Setting::put('sms_notify_numbers', '0733000001');
+
+// The connection panel, saved with the key box left blank.
+$save([
+    '_fields'       => 'sms_base_url,sms_client_id,sms_api_key,sms_sender_id,sms_enabled',
+    'sms_base_url'  => 'sms.other.example',
+    'sms_client_id' => 'a-new-client',
+    'sms_api_key'   => '',
+    'sms_sender_id' => 'TACKRACK',
+    'sms_enabled'   => '1',
+]);
+
+check('a blank key box keeps the saved key', Setting::get('sms_api_key', '') === 'the-secret');
+check('the other fields are written',        Setting::get('sms_client_id', '') === 'a-new-client');
+check('it did not touch the other panel',    Setting::get('sms_notify_numbers', '') === '0733000001');
+
+// A key actually typed in must replace the old one.
+$save([
+    '_fields'     => 'sms_api_key',
+    'sms_api_key' => '  a-newer-secret  ',
+]);
+check('a typed key replaces it, trimmed',    Setting::get('sms_api_key', '') === 'a-newer-secret');
+
+// Unticking. The checkbox posts nothing, so the field list is what proves
+// the form owned it and meant to turn it off.
+$save([
+    '_fields' => 'sms_base_url,sms_client_id,sms_api_key,sms_sender_id,sms_enabled',
+    'sms_base_url'  => 'sms.other.example',
+    'sms_client_id' => 'a-new-client',
+    'sms_api_key'   => '',
+    'sms_sender_id' => 'TACKRACK',
+]);
+check('an unticked box switches off',        Setting::get('sms_enabled', '1') === '0');
+check('and the other switches are untouched', Setting::get('sms_notify_us', '') === '1');
+
+// The other panel, in both directions.
+$save(['_fields' => 'sms_notify_numbers,sms_notify_us,sms_notify_customers',
+       'sms_notify_numbers' => "0733000001, 0744000002\n\n  0755000003  "]);
+check('both switches here go off together',
+    Setting::get('sms_notify_us', '') === '0' && Setting::get('sms_notify_customers', '') === '0');
+check('numbers are tidied to one per line',
+    Setting::get('sms_notify_numbers', '') === "0733000001\n0744000002\n0755000003",
+    json_encode(Setting::get('sms_notify_numbers', '')));
+check('saving it left the credentials alone', Setting::get('sms_api_key', '') === 'a-newer-secret');
+
+$save(['_fields' => 'sms_notify_numbers,sms_notify_us,sms_notify_customers',
+       'sms_notify_numbers' => '', 'sms_notify_us' => '1', 'sms_notify_customers' => '1']);
+check('and back on again',
+    Setting::get('sms_notify_us', '') === '1' && Setting::get('sms_notify_customers', '') === '1');
+check('numbers can be cleared',               Setting::get('sms_notify_numbers', '') === '');
+
+// A field not named in _fields must be ignored even if it is posted, so a
+// stray input cannot write a setting the form had no business touching.
+$save(['_fields' => 'sms_notify_us', 'sms_notify_us' => '1', 'sms_api_key' => 'injected']);
+check('an unlisted field is ignored',         Setting::get('sms_api_key', '') === 'a-newer-secret');
 
 heading('Base URL normalisation');
 

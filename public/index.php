@@ -236,11 +236,14 @@ $router->get('/admin/export/quotes',         'App\Controllers\Admin\ImportContro
 $router->get('/admin/export/orders',         'App\Controllers\Admin\ImportController@exportOrders',   $auth);
 
 // Text messages — the queue and what it has cost
-// Admin role only: the screen shows the account's credit and can spend it.
-$router->get('/admin/sms',                 'App\Controllers\Admin\SmsController@index',   $admin);
-$router->post('/admin/sms/test',           'App\Controllers\Admin\SmsController@test',    $admin);
-$router->post('/admin/sms/{id}/resend',    'App\Controllers\Admin\SmsController@resend',  $admin);
-$router->post('/admin/sms/{id}/cancel',    'App\Controllers\Admin\SmsController@cancel',  $admin);
+// Admin role only: the screen holds the credentials and can spend credit.
+$router->get('/admin/sms',                  'App\Controllers\Admin\SmsController@index',          $admin);
+$router->post('/admin/sms/save',            'App\Controllers\Admin\SmsController@save',           $admin);
+$router->post('/admin/sms/forget-key',      'App\Controllers\Admin\SmsController@forgetKey',      $admin);
+$router->post('/admin/sms/test-connection', 'App\Controllers\Admin\SmsController@testConnection', $admin);
+$router->post('/admin/sms/test',            'App\Controllers\Admin\SmsController@test',           $admin);
+$router->post('/admin/sms/{id}/resend',     'App\Controllers\Admin\SmsController@resend',         $admin);
+$router->post('/admin/sms/{id}/cancel',     'App\Controllers\Admin\SmsController@cancel',         $admin);
 
 // Settings + users (admin role only)
 $router->get('/admin/settings',            'App\Controllers\Admin\SettingController@index',  $admin);

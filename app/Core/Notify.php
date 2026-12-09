@@ -40,7 +40,7 @@ class Notify
         $phone = (string) ($quote['phone'] ?? '');
         $items = $itemCount === 1 ? '1 item' : $itemCount . ' items';
 
-        $queued = self::toCompany('quotes', 'quote.requested', $ref, self::line([
+        $queued = self::toCompany('quote.requested', $ref, self::line([
             'New quote request ' . $ref . ' -',
             self::plain($name) . ',',
             self::readable($phone) . '.',
@@ -92,7 +92,7 @@ class Notify
         // given one, the email address otherwise.
         $reach = $phone !== '' ? self::readable($phone) : (string) ($message['email'] ?? '');
 
-        $queued = self::toCompany('messages', 'contact.received', null, self::line([
+        $queued = self::toCompany('contact.received', null, self::line([
             'New enquiry -',
             self::plain($name) . ',',
             $reach . '.',
@@ -122,7 +122,7 @@ class Notify
             ? ucfirst((string) $repair['urgency']) . '.'
             : '';
 
-        $queued = self::toCompany('repairs', 'repair.requested', $ref, self::line([
+        $queued = self::toCompany('repair.requested', $ref, self::line([
             'New repair request ' . $ref . ' -',
             self::plain($name) . ',',
             self::readable($phone) . '.',
@@ -190,7 +190,7 @@ class Notify
             ? 'At the yard' . (!empty($booking['location']) ? ', ' . self::plain((string) $booking['location']) : '') . '.'
             : 'At the shop.';
 
-        $queued = self::toCompany('bookings', 'booking.requested', $ref, self::line([
+        $queued = self::toCompany('booking.requested', $ref, self::line([
             'New fitting booking ' . $ref . ' -',
             self::plain($name) . ',',
             self::readable($phone) . '.',
@@ -250,7 +250,7 @@ class Notify
         $phone = (string) ($order['phone'] ?? '');
         $total = money($order['total'] ?? 0);
 
-        $queued = self::toCompany('orders', 'order.placed', $ref, self::line([
+        $queued = self::toCompany('order.placed', $ref, self::line([
             'New order ' . $ref . ' -',
             self::plain($name) . ',',
             self::readable($phone) . '.',
@@ -305,7 +305,7 @@ class Notify
         $phone   = (string) ($order['phone'] ?? '');
         $balance = max(0, (float) ($order['total'] ?? 0) - (float) ($order['amount_paid'] ?? $amount));
 
-        $queued = self::toCompany('orders', 'payment.received', $ref, self::line([
+        $queued = self::toCompany('payment.received', $ref, self::line([
             'Payment ' . money($amount) . ' received for ' . $ref . ' -',
             self::plain($name) . '.',
             $balance > 0 ? 'Balance ' . money($balance) . '.' : 'Paid in full.',
@@ -366,15 +366,18 @@ class Notify
     }
 
     /**
-     * Queue an alert to the company.
+     * Queue an alert to the shop.
      *
-     * $switch is the short name of the per-event setting, so turning off
-     * `sms_notify_orders` silences order alerts to staff while leaving the
-     * customer's own messages alone.
+     * One switch covers all of them. There were five — quotes, contact
+     * enquiries, repairs, bookings, orders — and no shop wants to hear
+     * about a quote request but not about a contact enquiry. The
+     * distinction was easy to write rather than useful to have, and five
+     * switches to read before trusting that an alert will arrive is worse
+     * than one.
      */
-    private static function toCompany(string $switch, string $event, ?string $reference, string $body): int
+    private static function toCompany(string $event, ?string $reference, string $body): int
     {
-        if (!Sms::enabled() || setting('sms_notify_' . $switch, '1') !== '1') {
+        if (!Sms::enabled() || setting('sms_notify_us', '1') !== '1') {
             return 0;
         }
 
